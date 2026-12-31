@@ -71,7 +71,7 @@ jobs:
       - name: The site and its style sheet load, and the worker answers
         run: |
           get() { curl -sSf --retry 30 --retry-delay 2 --retry-all-errors -H 'X-Forwarded-Proto: https' "http://127.0.0.1:8000$1"; }
-          css=$(get /setup/ | grep -o '/static/[^"]*\.css' | head -1)
+          css=$(get /setup/account/ | grep -o '/static/[^"]*\.css' | head -1)
           test -n "$css"
           get "$css" > /dev/null
           docker exec colossus celery --app=colossus inspect ping --timeout 20
