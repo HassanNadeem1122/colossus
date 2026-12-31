@@ -62,7 +62,7 @@ def mark_all_as_read(request):
     request.user.notifications.update(is_read=True, is_seen=True)
 
     # If the request is ajax, it means it came from the small notifications widget on the top menu
-    if request.is_ajax():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return unread(request)
 
     return redirect('notifications:notifications')
@@ -75,7 +75,7 @@ def clear_all(request):
     request.user.notifications.all().delete()
 
     # If the request is ajax, it means it came from the small notifications widget on the top menu
-    if request.is_ajax():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return unread(request)
 
     return redirect('notifications:notifications')

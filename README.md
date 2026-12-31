@@ -1,14 +1,10 @@
 # Colossus
 
-[![Build Status](https://travis-ci.com/vitorfs/colossus.svg?branch=master)](https://travis-ci.com/vitorfs/colossus)
-[![codecov](https://codecov.io/gh/vitorfs/colossus/branch/master/graph/badge.svg)](https://codecov.io/gh/vitorfs/colossus)
-[![Documentation Status](https://readthedocs.org/projects/colossus/badge/?version=latest)](https://colossus.readthedocs.io/en/latest/?badge=latest)
+[![CI](https://github.com/HassanNadeem1122/colossus/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/HassanNadeem1122/colossus/actions/workflows/ci.yml)
+
+This is a fork of [vitorfs/colossus](https://github.com/vitorfs/colossus) that runs on Django 5.2 and Python 3.12. The original stopped at Django 2.1 and Python 3.6. [UPGRADE.md](UPGRADE.md) says what changed, how the two versions were compared and what to check before you deploy it.
 
 Self-hosted email marketing solution. Compatible with any SMTP email service.
-
-One-click deploy to Heroku:
-
-[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy)
 
 ## Screenshots
 
@@ -68,10 +64,10 @@ PS: Campaign scheduling will not work out-of-the-box. You need to install a mess
 
 ## Tech Specs
 
-* Python 3.6
-* Django 2.1
+* Python 3.12
+* Django 5.2
 * PostgreSQL 10
-* Celery 4.2
+* Celery 5.7
 * RabbitMQ 3.7
 * Bootstrap 4 
 * jQuery 3.3

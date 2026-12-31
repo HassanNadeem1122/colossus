@@ -15,7 +15,7 @@ from django.views.decorators.http import (
 )
 
 import requests
-from ratelimit.decorators import ratelimit
+from django_ratelimit.decorators import ratelimit
 
 from colossus.apps.campaigns.models import Campaign, Email, Link
 from colossus.apps.core.models import Token
@@ -46,7 +46,7 @@ def manage(request):
 
 @csrf_exempt
 @require_http_methods(['GET', 'HEAD', 'POST'])
-@ratelimit(key=ip_address_key, rate='10/5m', method='POST')
+@ratelimit(key=ip_address_key, rate='10/5m', method='POST', block=False)
 def subscribe(request, mailing_list_uuid):
     mailing_list = get_object_or_404(MailingList, uuid=mailing_list_uuid)
     is_limited = getattr(request, 'limited', False)
@@ -129,7 +129,7 @@ def confirm_double_optin_token(request, mailing_list_uuid, token):
 
 
 @require_http_methods(['GET', 'POST'])
-@ratelimit(key=ip_address_key, rate='5/5m', method='POST')
+@ratelimit(key=ip_address_key, rate='5/5m', method='POST', block=False)
 def unsubscribe_manual(request, mailing_list_uuid):
     mailing_list = get_object_or_404(MailingList, uuid=mailing_list_uuid)
     is_limited = getattr(request, 'limited', False)

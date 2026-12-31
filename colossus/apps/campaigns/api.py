@@ -48,8 +48,8 @@ def send_campaign_email(email, context, to, connection=None, is_test=False):
             email.campaign.mailing_list.name,
             email.campaign.mailing_list.uuid,
             context['domain']
-        ),
-        headers['List-Post'] = 'NO',
+        )
+        headers['List-Post'] = 'NO'
         headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
 
         list_subscribe_header = ['<%s>' % context['sub']]

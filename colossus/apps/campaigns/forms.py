@@ -92,7 +92,9 @@ class ScheduleCampaignForm(forms.ModelForm):
 
     def clean_send_date(self):
         send_date = self.cleaned_data.get('send_date')
-        if send_date <= timezone.now():
+        if send_date is None:
+            self.add_error('send_date', ValidationError(gettext('This field is required.'), code='required'))
+        elif send_date <= timezone.now():
             past_date_error = ValidationError(
                 gettext('Invalid date. Scheduled send date must be a future date.'),
                 code='past_date_error'

@@ -91,6 +91,7 @@ def import_subscribers(subscriber_import_id: Union[str, int]) -> str:
             import_status: int
             notification_action: int
             output_message = ''
+            data = {'mailing_list_id': subscriber_import.mailing_list_id}
             cached_domains: Dict[str, Domain] = dict()
 
             try:
@@ -170,6 +171,7 @@ def import_subscribers(subscriber_import_id: Union[str, int]) -> str:
                 subscriber_import.mailing_list.update_subscribers_count()
                 import_status = ImportStatus.COMPLETED
                 notification_action = Actions.IMPORT_COMPLETED
+                data.update(created=subscriber_created, updated=subscriber_updated, ignored=subscriber_skipped)
                 output_message = 'The subscriber import "%s" completed with success. %s created, %s updated, ' \
                                  '%s skipped.' % (subscriber_import_id, subscriber_created, subscriber_updated,
                                                   subscriber_skipped)
@@ -182,7 +184,7 @@ def import_subscribers(subscriber_import_id: Union[str, int]) -> str:
                 subscriber_import.status = import_status
                 subscriber_import.save(update_fields=['status'])
                 Notification.objects.create(user=subscriber_import.user, action=notification_action,
-                                            text=output_message)
+                                            text=json.dumps(data))
                 return output_message
         else:
             return 'The subscriber import file "%s" was not queued to be imported.' % subscriber_import_id

@@ -1,3 +1,3 @@
 web: gunicorn colossus.wsgi --log-file -
-worker: celery worker --app=colossus --loglevel=INFO
-beat: celery beat --app=colossus --loglevel=INFO
+worker: celery --app=colossus worker --loglevel=INFO
+beat: celery --app=colossus beat --loglevel=INFO

@@ -1,11 +1,9 @@
-from datetime import datetime
-
-import pytz
+from datetime import datetime, timezone
 
 
 def convert_date(str_date: str) -> datetime:
     date = datetime.strptime(str_date.strip(), '%Y-%m-%d %H:%M:%S')
-    return pytz.utc.localize(date)
+    return date.replace(tzinfo=timezone.utc)
 
 
 def normalize_email(email: str) -> str:

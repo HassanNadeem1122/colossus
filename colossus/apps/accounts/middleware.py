@@ -1,7 +1,6 @@
-from django.utils import timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-import pytz
-from pytz import UnknownTimeZoneError
+from django.utils import timezone
 
 
 class UserTimezoneMiddleware:
@@ -11,9 +10,11 @@ class UserTimezoneMiddleware:
     def __call__(self, request):
         if request.user.is_authenticated:
             try:
-                timezone.activate(pytz.timezone(request.user.timezone))
-            except UnknownTimeZoneError:
+                timezone.activate(ZoneInfo(request.user.timezone))
+            except (ZoneInfoNotFoundError, ValueError):  # ValueError: the name is empty
                 timezone.deactivate()
+        else:
+            timezone.deactivate()
 
         response = self.get_response(request)
         return response

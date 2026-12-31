@@ -88,7 +88,7 @@ def is_uuid(uuid_value: str) -> bool:
         return False
 
 
-def get_absolute_url(urlname: str, kwargs: dict = None) -> str:
+def get_absolute_url(urlname: str, kwargs: Optional[dict] = None) -> str:
     """
     Build an absolute URL for a given urlname. Used when URLs will be exposed
     to the external world (e.g. unsubscribe link in an email).

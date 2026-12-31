@@ -1,5 +1,6 @@
 import hashlib
 import uuid
+from typing import Optional
 from urllib.parse import urlencode
 
 from django.contrib.contenttypes.fields import GenericRelation
@@ -157,17 +158,18 @@ class Subscriber(models.Model):
         super().clean()
         self.email = self.__class__.objects.normalize_email(self.email)
 
-    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+    def save(self, *args, update_fields=None, **kwargs):
         if self.__email != self.email:
             email_name, domain_part = self.email.rsplit('@', 1)
             domain_name = '@' + domain_part
             email_domain, created = Domain.objects.get_or_create(name=domain_name)
             self.domain = email_domain
-            if update_fields is not None and 'domain' not in update_fields:
-                update_fields.append('domain')
+            if update_fields is not None:
+                # update_or_create() passes a set.
+                update_fields = {*update_fields, 'domain'}
             self.__email = self.email
 
-        super().save(force_insert, force_update, using, update_fields)
+        super().save(*args, update_fields=update_fields, **kwargs)
 
         if self.__status != self.status:
             self.mailing_list.update_subscribers_count()
@@ -456,7 +458,7 @@ class SubscriptionFormTemplate(models.Model):
             return '%s <%s>' % (self.from_name, self.from_email)
         return self.from_email
 
-    def render_template(self, extra_context: dict = None, form_kwargs: dict = None):
+    def render_template(self, extra_context: Optional[dict] = None, form_kwargs: Optional[dict] = None):
         if extra_context is None:
             extra_context = dict()
 
@@ -490,7 +492,7 @@ class SubscriptionFormTemplate(models.Model):
         html = render_to_string(content_template_name, context)
         return html
 
-    def send(self, to: str, context: dict = None):
+    def send(self, to: str, context: Optional[dict] = None):
         """
         Send a confirm email/welcome email/goodbye email to a subscriber.
         If the SubscriptionFormTemplate instance is not an email, it will raise

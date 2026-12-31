@@ -201,7 +201,7 @@ class Campaign(models.Model):
 
         :return: All links associated with the campaign, ordered by the total number of clicks
         """
-        links = Link.objects.filter(email__campaign=self).order_by('-total_clicks_count')
+        links = Link.objects.filter(email__campaign=self).order_by('-total_clicks_count', 'pk')
         return links
 
 

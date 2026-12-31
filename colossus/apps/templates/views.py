@@ -34,10 +34,10 @@ class EmailTemplateListView(EmailTemplateMixin, ListView):
         if self.request.GET.get('q', ''):
             query = self.request.GET.get('q')
             queryset = queryset.filter(Q(name__icontains=query) | Q(content__icontains=query))
-            self.extra_context.update({
+            self.extra_context = {
                 'is_filtered': True,
                 'query': query
-            })
+            }
         queryset = queryset.order_by(F('last_used_date').desc(nulls_last=True), '-update_date')
         return queryset
 

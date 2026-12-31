@@ -1,0 +1,104 @@
+diff --git a/colossus/apps/campaigns/models.py b/colossus/apps/campaigns/models.py
+index fe23c04..39cbdf6 100644
+--- a/colossus/apps/campaigns/models.py
++++ b/colossus/apps/campaigns/models.py
+@@ -201,7 +201,7 @@ class Campaign(models.Model):
+ 
+         :return: All links associated with the campaign, ordered by the total number of clicks
+         """
+-        links = Link.objects.filter(email__campaign=self).order_by('-total_clicks_count')
++        links = Link.objects.filter(email__campaign=self).order_by('-total_clicks_count', 'pk')
+         return links
+ 
+ 
+diff --git a/colossus/apps/campaigns/views.py b/colossus/apps/campaigns/views.py
+index a35923c..f375c0f 100644
+--- a/colossus/apps/campaigns/views.py
++++ b/colossus/apps/campaigns/views.py
+@@ -176,13 +176,13 @@ class CampaignReportsView(CampaignMixin, DetailView):
+             .filter(email__campaign_id=self.kwargs.get('pk'), activity_type=ActivityTypes.OPENED) \
+             .values('subscriber__id', 'subscriber__email') \
+             .annotate(total_opens=Count('id')) \
+-            .order_by('-total_opens')[:10]
++            .order_by('-total_opens', 'subscriber__email')[:10]
+ 
+         location_open_activities = Activity.objects \
+             .filter(email__campaign_id=self.kwargs.get('pk'), activity_type=ActivityTypes.OPENED) \
+             .values('location__country__code', 'location__country__name') \
+             .annotate(total_opens=Count('id')) \
+-            .order_by('-total_opens')[:10]
++            .order_by('-total_opens', 'location__country__name')[:10]
+ 
+         kwargs.update({
+             'links': links,
+@@ -205,7 +205,7 @@ class CampaignReportsLocationsView(CampaignMixin, DetailView):
+             .filter(email__campaign_id=self.kwargs.get('pk'), activity_type=ActivityTypes.OPENED) \
+             .values('location__country__code', 'location__country__name') \
+             .annotate(total_opens=Count('id')) \
+-            .order_by('-total_opens')
++            .order_by('-total_opens', 'location__country__name')
+ 
+         kwargs.update({
+             'location_open_activities': location_open_activities,
+@@ -238,7 +238,7 @@ class CampaignReportsCountryView(CampaignMixin, DetailView):
+             .select_related('location') \
+             .values('location__name') \
+             .annotate(total=Count('location__name')) \
+-            .order_by('-total')
++            .order_by('-total', 'location__name')
+ 
+         kwargs['menu'] = 'lists'
+         kwargs['country'] = country
+diff --git a/colossus/apps/lists/charts.py b/colossus/apps/lists/charts.py
+index 9a86f11..b092678 100644
+--- a/colossus/apps/lists/charts.py
++++ b/colossus/apps/lists/charts.py
+@@ -150,7 +150,7 @@ class ListLocationsChart(DoughnutChart):
+             .select_related('location') \
+             .values('location__country__code', 'location__country__name') \
+             .annotate(total=Count('location__country__code')) \
+-            .order_by('-total')[:5]
++            .order_by('-total', 'location__country__name')[:5]
+ 
+         locations_data = [location['total'] for location in locations]
+         labels_data = [location['location__country__name'] for location in locations]
+@@ -178,7 +178,7 @@ class ListDomainsChart(DoughnutChart):
+             .select_related('domain') \
+             .values('domain__name') \
+             .annotate(total=Count('domain__name')) \
+-            .order_by('-total')[:5]
++            .order_by('-total', 'domain__name')[:5]
+ 
+         domains_data = [domain['total'] for domain in domains]
+         domains_labels = [domain['domain__name'] for domain in domains]
+diff --git a/colossus/apps/lists/views.py b/colossus/apps/lists/views.py
+index 20fe899..8df2576 100644
+--- a/colossus/apps/lists/views.py
++++ b/colossus/apps/lists/views.py
+@@ -74,7 +74,7 @@ class MailingListDetailView(DetailView):
+             .select_related('location') \
+             .values('location__country__code', 'location__country__name') \
+             .annotate(total=Count('location__country__code')) \
+-            .order_by('-total')[:10]
++            .order_by('-total', 'location__country__name')[:10]
+ 
+         last_campaign = self.object.campaigns.order_by('-send_date').first()
+ 
+@@ -82,7 +82,7 @@ class MailingListDetailView(DetailView):
+             .select_related('domain') \
+             .values('domain__name') \
+             .annotate(total=Count('domain__name')) \
+-            .order_by('-total')[:10]
++            .order_by('-total', 'domain__name')[:10]
+ 
+         thirty_days_ago = timezone.now() - datetime.timedelta(30)
+         subscribed_expression = Count('id', filter=Q(activity_type=ActivityTypes.SUBSCRIBED))
+@@ -124,7 +124,7 @@ class MailingListCountryReportView(MailingListMixin, DetailView):
+                      .select_related('location') \
+                      .values('location__name') \
+                      .annotate(total=Count('location__name')) \
+-                     .order_by('-total')[:100]
++                     .order_by('-total', 'location__name')[:100]
+         kwargs['menu'] = 'lists'
+         kwargs['country'] = country
+         kwargs['country_total_subscribers'] = country_total_subscribers['total']

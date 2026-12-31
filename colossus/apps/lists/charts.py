@@ -150,7 +150,7 @@ class ListLocationsChart(DoughnutChart):
             .select_related('location') \
             .values('location__country__code', 'location__country__name') \
             .annotate(total=Count('location__country__code')) \
-            .order_by('-total')[:5]
+            .order_by('-total', 'location__country__name')[:5]
 
         locations_data = [location['total'] for location in locations]
         labels_data = [location['location__country__name'] for location in locations]
@@ -178,7 +178,7 @@ class ListDomainsChart(DoughnutChart):
             .select_related('domain') \
             .values('domain__name') \
             .annotate(total=Count('domain__name')) \
-            .order_by('-total')[:5]
+            .order_by('-total', 'domain__name')[:5]
 
         domains_data = [domain['total'] for domain in domains]
         domains_labels = [domain['domain__name'] for domain in domains]
