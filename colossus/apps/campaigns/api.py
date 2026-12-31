@@ -1,7 +1,10 @@
 import logging
 import re
 from email.header import Header
-from smtplib import SMTPException
+from smtplib import (
+    SMTPException, SMTPRecipientsRefused, SMTPResponseException,
+    SMTPServerDisconnected,
+)
 
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.mail import EmailMultiAlternatives, get_connection
@@ -77,11 +80,35 @@ def send_campaign_email(email, context, to, connection=None, is_test=False):
     message.attach_alternative(rich_text_message, 'text/html')
 
     try:
-        message.send(fail_silently=False)
+        try:
+            message.send(fail_silently=False)
+        except (SMTPException, OSError) as error:
+            if connection is None or not is_hang_up(error):
+                raise
+            # Many mail servers close the connection after a number of messages.
+            connection.close()
+            connection.open()
+            message.send(fail_silently=False)
         return True
-    except (SMTPException, ValueError):  # Django raises ValueError for an address it can't read
+    except (SMTPException, ValueError) as error:  # Django raises ValueError for an address it can't read
+        if connection is not None and is_hang_up(error):
+            raise
         logger.exception('Could not send email "%s".' % email.uuid)
         return False
+
+
+def is_hang_up(error):
+    """
+    Tell a lost connection from a message that was refused. After a lost
+    connection every other message would fail too.
+    """
+    if isinstance(error, SMTPRecipientsRefused):
+        return any(answer[0] == 421 for answer in error.recipients.values())
+    if isinstance(error, SMTPResponseException):
+        return error.smtp_code == 421
+    return isinstance(error, SMTPServerDisconnected) or (
+        isinstance(error, OSError) and not isinstance(error, SMTPException)
+    )
 
 
 def send_campaign_email_subscriber(email, subscriber, site, connection=None):
@@ -125,16 +152,23 @@ def send_campaign(campaign):
     if campaign.track_opens:
         campaign.email.enable_open_tracking()
 
-    with get_connection() as connection:
-        for subscriber in campaign.get_recipients():
-            if not subscriber.activities.filter(activity_type=ActivityTypes.SENT, email=campaign.email).exists():
-                sent = send_campaign_email_subscriber(campaign.email, subscriber, site, connection)
-                if sent:
-                    subscriber.create_activity(ActivityTypes.SENT, email=campaign.email)
-                    subscriber.update_open_and_click_rate()
-                    subscriber.last_sent = timezone.now()
-                    subscriber.save(update_fields=['last_sent'])
+    try:
+        with get_connection() as connection:
+            for subscriber in campaign.get_recipients():
+                if not subscriber.activities.filter(activity_type=ActivityTypes.SENT, email=campaign.email).exists():
+                    sent = send_campaign_email_subscriber(campaign.email, subscriber, site, connection)
+                    if sent:
+                        subscriber.create_activity(ActivityTypes.SENT, email=campaign.email)
+                        subscriber.update_open_and_click_rate()
+                        subscriber.last_sent = timezone.now()
+                        subscriber.save(update_fields=['last_sent'])
+    except (SMTPException, OSError):
+        # The mail server is gone. Whoever has the email is in the activities,
+        # so sending the campaign again goes on from here.
+        logger.exception('Campaign "%s" was paused, the mail server can\'t be reached.' % campaign.pk)
+        campaign.status = CampaignStatus.PAUSED
+    else:
+        campaign.status = CampaignStatus.SENT
 
     campaign.mailing_list.update_open_and_click_rate()
-    campaign.status = CampaignStatus.SENT
     campaign.save(update_fields=['status'])

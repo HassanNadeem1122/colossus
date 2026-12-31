@@ -1,11 +1,19 @@
 {% extends 'campaigns/base.html' %}
 
+{% load i18n %}
+
 {% block breadcrumb %}
   <li class="breadcrumb-item active" aria-current="page">{{ campaign.name }}</li>
 {% endblock %}
 
 {% block innercontent %}
   <div class="card-body">
+    {% if campaign.is_stopped %}
+      <div class="alert alert-warning d-flex justify-content-between align-items-center" role="alert">
+        <span>{% blocktrans with sent=campaign.sent_count total=campaign.recipients_count %}Sending stopped after {{ sent }} of {{ total }} subscribers. Those who have the email won't get it twice.{% endblocktrans %}</span>
+        <a class="btn btn-warning ml-3" href="{% url 'campaigns:send_campaign' campaign.pk %}">{% trans 'Send to the rest' %}</a>
+      </div>
+    {% endif %}
     {% include 'campaigns/_campaign_detail.html' %}
   </div>
 {% endblock %}

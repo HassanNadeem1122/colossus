@@ -1,6 +1,9 @@
 # flake8: noqa
 
 import logging
+import string
+
+from django.core.exceptions import ImproperlyConfigured
 
 import sentry_sdk
 from sentry_sdk.integrations.logging import (
@@ -8,6 +11,10 @@ from sentry_sdk.integrations.logging import (
 )
 
 from .settings import *
+
+if SECRET_KEY == string.ascii_letters:
+    # Anyone can read the default on GitHub and log in as anyone with it.
+    raise ImproperlyConfigured('Set SECRET_KEY to a long random text of your own.')
 
 # ==============================================================================
 # SECURITY SETTINGS

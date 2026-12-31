@@ -1,12 +1,13 @@
 import json
 import re
 import uuid
+from datetime import timedelta
 from typing import Optional
 
 from django.apps import apps
 from django.contrib.sites.shortcuts import get_current_site
 from django.db import models, transaction
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Max, QuerySet
 from django.template import Context, Template
 from django.urls import reverse
 from django.utils import timezone
@@ -70,6 +71,8 @@ class Campaign(models.Model):
 
     __cached_email = None
 
+    STOPPED_AFTER = timedelta(minutes=10)
+
     class Meta:
         verbose_name = _('campaign')
         verbose_name_plural = _('campaigns')
@@ -114,14 +117,46 @@ class Campaign(models.Model):
                 self.__cached_email = self.emails.order_by('id').first()
         return self.__cached_email
 
+    @property
+    def is_stopped(self) -> bool:
+        """
+        Sending began and didn't finish. Either the mail server went away, or
+        the worker was stopped, which nobody can note down. So a campaign that
+        sent nothing for a while counts too.
+        """
+        if self.status == CampaignStatus.PAUSED:
+            return True
+        if self.status not in (CampaignStatus.QUEUED, CampaignStatus.DELIVERING):
+            return False
+        Activity = apps.get_model('subscribers', 'Activity')
+        last_sent = Activity.objects \
+            .filter(email__campaign=self, activity_type=ActivityTypes.SENT) \
+            .aggregate(last=Max('date'))['last']
+        since = max(date for date in (self.send_date, last_sent, self.create_date) if date is not None)
+        return timezone.now() - since > self.STOPPED_AFTER
+
+    @property
+    def can_start(self) -> bool:
+        return self.status in (CampaignStatus.DRAFT, CampaignStatus.SCHEDULED) or self.is_stopped
+
+    @property
+    def sent_count(self) -> int:
+        Activity = apps.get_model('subscribers', 'Activity')
+        return Activity.objects.filter(email__campaign=self, activity_type=ActivityTypes.SENT).count()
+
     def get_recipients(self):
         queryset = self.mailing_list.get_active_subscribers()
         if self.tag is not None:
             queryset = queryset.filter(tags=self.tag)
         return queryset
 
-    def send(self):
+    def send(self) -> bool:
+        """
+        Put the campaign in the queue, unless it is there already.
+        """
         with transaction.atomic():
+            if not Campaign.objects.select_for_update().get(pk=self.pk).can_start:
+                return False
             self.recipients_count = self.get_recipients().count()
             self.send_date = timezone.now()
             self.status = CampaignStatus.QUEUED
@@ -132,6 +167,7 @@ class Campaign(models.Model):
                     email.template.save()
             self.save()
         send_campaign_task.delay(self.pk)
+        return True
 
     @transaction.atomic
     def replicate(self):
@@ -373,7 +409,9 @@ class Email(models.Model):
         for data in urls:
             href = data[0]
             url = data[1]
-            link, created = Link.objects.get_or_create(email=self, url=url, index=index)
+            # In HTML the "&" in an address is written "&amp;".
+            target = re.sub(r'(?i)&(amp|#38|#x26);', '&', url)
+            link, created = Link.objects.get_or_create(email=self, url=target, index=index)
             current_site = get_current_site(request=None)
             protocol = 'http'
             domain = current_site.domain

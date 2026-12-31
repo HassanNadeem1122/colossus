@@ -16,11 +16,16 @@ logger = logging.getLogger(__name__)
 def send_campaign_task(campaign_id):
     Campaign = apps.get_model('campaigns', 'Campaign')
     try:
+        # One statement, so that of two workers only one can have it.
+        claimed = Campaign.objects \
+            .filter(pk=campaign_id, status=CampaignStatus.QUEUED) \
+            .update(status=CampaignStatus.DELIVERING)
         campaign = Campaign.objects.get(pk=campaign_id)
-        if campaign.status == CampaignStatus.QUEUED:
+        if claimed:
             send_campaign(campaign)
-            mail_managers('Mailing campaign has been sent',
-                          'Your campaign "%s" is on its way to your subscribers!' % campaign.email.subject)
+            if campaign.status == CampaignStatus.SENT:
+                mail_managers('Mailing campaign has been sent',
+                              'Your campaign "%s" is on its way to your subscribers!' % campaign.email.subject)
         else:
             logger.warning('Campaign "%s" was placed in a queue with status "%s".' % (campaign_id,
                                                                                       campaign.get_status_display()))

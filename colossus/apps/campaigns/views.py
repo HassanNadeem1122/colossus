@@ -455,7 +455,7 @@ def campaign_preview_email(request, pk):
 def send_campaign(request, pk):
     campaign = get_object_or_404(Campaign, pk=pk)
 
-    if campaign.status == CampaignStatus.SENT or not campaign.can_send:
+    if not campaign.can_start or not campaign.can_send:
         return redirect(campaign.get_absolute_url())
 
     if request.method == 'POST':
