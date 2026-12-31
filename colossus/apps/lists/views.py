@@ -74,7 +74,7 @@ class MailingListDetailView(DetailView):
             .select_related('location') \
             .values('location__country__code', 'location__country__name') \
             .annotate(total=Count('location__country__code')) \
-            .order_by('-total')[:10]
+            .order_by('-total', 'location__country__name')[:10]
 
         last_campaign = self.object.campaigns.order_by('-send_date').first()
 
@@ -82,7 +82,7 @@ class MailingListDetailView(DetailView):
             .select_related('domain') \
             .values('domain__name') \
             .annotate(total=Count('domain__name')) \
-            .order_by('-total')[:10]
+            .order_by('-total', 'domain__name')[:10]
 
         thirty_days_ago = timezone.now() - datetime.timedelta(30)
         subscribed_expression = Count('id', filter=Q(activity_type=ActivityTypes.SUBSCRIBED))
@@ -124,7 +124,7 @@ class MailingListCountryReportView(MailingListMixin, DetailView):
                      .select_related('location') \
                      .values('location__name') \
                      .annotate(total=Count('location__name')) \
-                     .order_by('-total')[:100]
+                     .order_by('-total', 'location__name')[:100]
         kwargs['menu'] = 'lists'
         kwargs['country'] = country
         kwargs['country_total_subscribers'] = country_total_subscribers['total']

@@ -176,13 +176,13 @@ class CampaignReportsView(CampaignMixin, DetailView):
             .filter(email__campaign_id=self.kwargs.get('pk'), activity_type=ActivityTypes.OPENED) \
             .values('subscriber__id', 'subscriber__email') \
             .annotate(total_opens=Count('id')) \
-            .order_by('-total_opens')[:10]
+            .order_by('-total_opens', 'subscriber__email')[:10]
 
         location_open_activities = Activity.objects \
             .filter(email__campaign_id=self.kwargs.get('pk'), activity_type=ActivityTypes.OPENED) \
             .values('location__country__code', 'location__country__name') \
             .annotate(total_opens=Count('id')) \
-            .order_by('-total_opens')[:10]
+            .order_by('-total_opens', 'location__country__name')[:10]
 
         kwargs.update({
             'links': links,
@@ -205,7 +205,7 @@ class CampaignReportsLocationsView(CampaignMixin, DetailView):
             .filter(email__campaign_id=self.kwargs.get('pk'), activity_type=ActivityTypes.OPENED) \
             .values('location__country__code', 'location__country__name') \
             .annotate(total_opens=Count('id')) \
-            .order_by('-total_opens')
+            .order_by('-total_opens', 'location__country__name')
 
         kwargs.update({
             'location_open_activities': location_open_activities,
@@ -238,7 +238,7 @@ class CampaignReportsCountryView(CampaignMixin, DetailView):
             .select_related('location') \
             .values('location__name') \
             .annotate(total=Count('location__name')) \
-            .order_by('-total')
+            .order_by('-total', 'location__name')
 
         kwargs['menu'] = 'lists'
         kwargs['country'] = country
