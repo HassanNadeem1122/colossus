@@ -74,7 +74,7 @@ jobs:
           css=$(get /setup/account/ | grep -o '/static/[^"]*\.css' | head -1)
           test -n "$css"
           get "$css" > /dev/null
-          docker exec colossus celery --app=colossus inspect ping --timeout 20
+          timeout 60 sh -c 'until docker exec colossus celery --app=colossus inspect ping --timeout 5; do sleep 1; done'
       - name: The container stops when the worker dies
         run: |
           docker exec colossus python -c "
