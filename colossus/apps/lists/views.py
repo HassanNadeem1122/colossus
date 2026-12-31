@@ -174,6 +174,10 @@ class SubscriberCreateView(MailingListMixin, CreateView):
     template_name = 'lists/subscriber_form.html'
 
     def form_valid(self, form):
+        # The form has no mailing list field, so it cannot check this itself.
+        if self.mailing_list.subscribers.filter(email__iexact=form.cleaned_data['email']).exists():
+            form.add_error('email', _('This email address is already on this list.'))
+            return self.form_invalid(form)
         self.object = form.save(commit=False)
         self.object.mailing_list_id = self.kwargs.get('pk')
         self.object.status = Status.SUBSCRIBED
