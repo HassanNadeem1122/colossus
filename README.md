@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/HassanNadeem1122/colossus/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/HassanNadeem1122/colossus/actions/workflows/ci.yml)
 
-This is a fork of [vitorfs/colossus](https://github.com/vitorfs/colossus) that runs on Django 5.2 and Python 3.12. The original stopped at Django 2.1 and Python 3.6. [UPGRADE.md](UPGRADE.md) says what changed, how the two versions were compared and what to check before you deploy it.
+This is a fork of [vitorfs/colossus](https://github.com/vitorfs/colossus) that runs on Django 5.2 and Python 3.12. The original stopped at Django 2.1 and Python 3.6. [UPGRADE.md](UPGRADE.md) says what changed, how the two versions were compared, how it did on a real server and what to check before you deploy it.
 
 Self-hosted email marketing solution. Compatible with any SMTP email service.
 
@@ -68,7 +68,7 @@ PS: Campaign scheduling will not work out-of-the-box. You need to install a mess
 * Django 5.2
 * PostgreSQL 14 or newer
 * Celery 5.7
-* RabbitMQ 3.7
+* RabbitMQ 3.12
 * Bootstrap 4 
 * jQuery 3.3
 
