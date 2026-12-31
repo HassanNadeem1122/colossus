@@ -15,7 +15,7 @@
   </dd>
 
   <dt class="col-sm-3">{% trans 'From' %}</dt>
-  <dd class="col-sm-9">{{ campaign.email.get_from }}</dd>
+  <dd class="col-sm-9">{% if campaign.email.from_name %}{{ campaign.email.from_name }} &lt;{{ campaign.email.from_email }}&gt;{% else %}{{ campaign.email.from_email }}{% endif %}</dd>
 
   <dt class="col-sm-3">{% trans 'Subject' %}</dt>
   <dd class="col-sm-9">{{ campaign.email.subject }}</dd>

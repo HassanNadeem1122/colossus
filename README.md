@@ -33,7 +33,7 @@ If you want to have a quick look or just run the project locally, you can get st
 or just cloning it directly:
 
 ```commandline
-git clone git@github.com:vitorfs/colossus.git
+git clone https://github.com/HassanNadeem1122/colossus.git
 ```
 
 Ideally, create a [virtualenv](https://docs.python-guide.org/dev/virtualenvs/) and install the projects dependencies:
@@ -66,7 +66,7 @@ PS: Campaign scheduling will not work out-of-the-box. You need to install a mess
 
 * Python 3.12
 * Django 5.2
-* PostgreSQL 10
+* PostgreSQL 14 or newer
 * Celery 5.7
 * RabbitMQ 3.7
 * Bootstrap 4 

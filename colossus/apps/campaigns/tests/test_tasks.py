@@ -41,6 +41,13 @@ class SendScheduledCampaignsTests(TestCase):
         self.assertEqual(self.status(campaign), CampaignStatus.SENT)
         self.assertIn('Hello', [message.subject for message in mail.outbox])
 
+    def test_one_that_fails_does_not_hold_up_the_next(self):
+        broken, fine = self.schedule(minutes=-2), self.schedule(minutes=-1)
+        Campaign.objects.filter(pk=broken.pk).update(mailing_list=None)
+        with self.assertLogs('colossus.apps.campaigns.tasks', 'ERROR'):
+            send_scheduled_campaigns_task()
+        self.assertEqual(self.status(fine), CampaignStatus.SENT)
+
 
 class ScheduleFormTests(AuthenticatedTestCase):
     def test_an_empty_date_is_a_form_error(self):

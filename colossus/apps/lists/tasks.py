@@ -149,6 +149,7 @@ def import_subscribers(subscriber_import_id: Union[str, int]) -> str:
                                 if subscriber_exists:
                                     subscriber_queryset.update(update_date=timezone.now(), **defaults)
                                     subscriber = subscriber_queryset.get()
+                                    subscriber_updated += 1
                                 else:
                                     subscriber_skipped += 1
 

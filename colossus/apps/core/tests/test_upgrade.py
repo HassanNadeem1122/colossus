@@ -4,7 +4,8 @@ What broke on the way from Django 2.1 to 5.2 without any other test noticing.
 import datetime
 import shutil
 import tempfile
-from unittest import skipIf
+from email.utils import parseaddr
+from unittest import mock, skipIf
 
 import django
 from django.contrib.staticfiles.management.commands import collectstatic
@@ -14,7 +15,8 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from colossus.apps.accounts.tests.factories import UserFactory
-from colossus.apps.campaigns.constants import CampaignTypes
+from colossus.apps.campaigns.api import send_campaign
+from colossus.apps.campaigns.constants import CampaignStatus, CampaignTypes
 from colossus.apps.campaigns.models import Campaign
 from colossus.apps.campaigns.tests.factories import (
     CampaignFactory, EmailFactory,
@@ -108,6 +110,59 @@ class SubscriberSaveTests(TestCase):
         Subscriber.objects.update_or_create(pk=subscriber.pk, defaults={'email': 'ana@two.example.com'})
         subscriber = Subscriber.objects.get(pk=subscriber.pk)
         self.assertEqual((subscriber.email, subscriber.domain.name), ('ana@two.example.com', '@two.example.com'))
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend', DEFAULT_FROM_EMAIL='webmaster@localhost',
+)
+class NamesInAddressesTests(TestCase):
+    """
+    Django now refuses an address like Acme, Inc. <a@example.com>, where the
+    name needs quotes. One of those stopped the whole campaign. The other tests
+    keep their mail in memory, and the check is in the part that talks to a server.
+    """
+    NAMES = [
+        'Smith, John', 'Kim: Sales', 'Lee [ops]', 'back\\slash', 'ana@example.com', 'Émile, père', 'x' * 90, 'Last',
+    ]
+
+    def setUp(self):
+        self.mailing_list = MailingListFactory()
+        for i, name in enumerate(self.NAMES):
+            SubscriberFactory(mailing_list=self.mailing_list, name=name, email='n%d@example.com' % i)
+        self.campaign = CampaignFactory(campaign_type=CampaignTypes.REGULAR, mailing_list=self.mailing_list)
+
+    def send(self, from_name):
+        EmailFactory(
+            campaign=self.campaign, from_email='a@example.com', from_name=from_name, subject='Hi', content='Hi'
+        )
+        with mock.patch('smtplib.SMTP') as server:
+            send_campaign(self.campaign)
+        self.assertEqual(Campaign.objects.get(pk=self.campaign.pk).status, CampaignStatus.SENT)
+        return [call[0] for call in server.return_value.sendmail.call_args_list]
+
+    def test_everyone_gets_the_campaign(self):
+        calls = self.send(from_name='Acme, Inc.')
+        found = sorted(parseaddr(to)[1] for _, [to], _ in calls)
+        self.assertEqual(found, ['n%d@example.com' % i for i in range(len(self.NAMES))])
+        self.assertEqual({parseaddr(sender)[1] for sender, _, _ in calls}, {'a@example.com'})
+        self.assertIn(b'From: "Acme, Inc." <a@example.com>', calls[0][2])
+
+    def test_one_bad_address_does_not_stop_the_rest(self):
+        Subscriber.objects.filter(name='Kim: Sales').update(email='kim,sales@example.com')
+        with self.assertLogs('colossus.apps.campaigns.api', 'ERROR'):
+            calls = self.send(from_name='Acme')
+        self.assertEqual(len(calls), len(self.NAMES) - 1)
+
+    def test_form_emails(self):
+        template = self.mailing_list.get_welcome_email_template()
+        template.from_name = 'Acme, Inc.'
+        for from_email in ('a@example.com', ''):  # a list can have a sender's name and no address
+            template.from_email = from_email
+            with mock.patch('smtplib.SMTP') as server:
+                for subscriber in self.mailing_list.subscribers.all():
+                    template.send(subscriber.get_email())
+            senders = [parseaddr(call[0][0])[1] for call in server.return_value.sendmail.call_args_list]
+            self.assertEqual(senders, [from_email or 'webmaster@localhost'] * len(self.NAMES))
 
 
 MANIFEST = 'django.contrib.staticfiles.storage.ManifestStaticFilesStorage'

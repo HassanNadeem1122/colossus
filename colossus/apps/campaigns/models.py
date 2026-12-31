@@ -19,6 +19,7 @@ from colossus.apps.lists.models import MailingList
 from colossus.apps.subscribers.constants import ActivityTypes
 from colossus.apps.templates.models import EmailTemplate
 from colossus.apps.templates.utils import get_template_blocks
+from colossus.utils import format_address
 
 from .constants import CampaignStatus, CampaignTypes
 from .tasks import send_campaign_task, update_rates_after_campaign_deletion
@@ -262,9 +263,7 @@ class Email(models.Model):
             self.template_content = self.template.content
 
     def get_from(self) -> str:
-        if self.from_name:
-            return '%s <%s>' % (self.from_name, self.from_email)
-        return self.from_email
+        return format_address(self.from_name, self.from_email)
 
     def get_base_template(self) -> Template:
         """
