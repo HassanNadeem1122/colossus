@@ -1,4 +1,4 @@
--r base.txt
+-r production.txt
 
 coverage==7.18.1
 factory-boy==3.3.3
