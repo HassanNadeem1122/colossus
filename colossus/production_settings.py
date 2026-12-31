@@ -65,9 +65,8 @@ LOGGING = {
 # THIRD-PARTY APPS SETTINGS
 # ==============================================================================
 
-# The root logger above lets warnings through, and Raven sent those as events of
-# their own. sentry-sdk only sends errors unless it is told otherwise.
-# Without a DSN nothing is sent.
+# Raven sent warnings as events of their own. sentry-sdk only sends errors
+# unless it is told otherwise. Without a DSN nothing is sent.
 sentry_sdk.init(
     dsn=config('SENTRY_DSN', default=''),
     integrations=[LoggingIntegration(event_level=logging.WARNING)],
