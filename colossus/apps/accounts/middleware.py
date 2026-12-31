@@ -13,6 +13,8 @@ class UserTimezoneMiddleware:
                 timezone.activate(ZoneInfo(request.user.timezone))
             except (ZoneInfoNotFoundError, ValueError):  # ValueError: the name is empty
                 timezone.deactivate()
+        else:
+            timezone.deactivate()
 
         response = self.get_response(request)
         return response
