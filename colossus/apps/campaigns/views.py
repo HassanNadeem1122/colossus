@@ -419,8 +419,9 @@ def campaign_test_email(request, pk):
     if request.method == 'POST':
         form = CampaignTestEmailForm(request.POST)
         if form.is_valid():
-            form.send(campaign.email)
-            return redirect(campaign.get_absolute_url())
+            if form.send(campaign.email):
+                return redirect(campaign.get_absolute_url())
+            form.add_error(None, gettext('The test email could not be sent. Check the mail server of the list.'))
     else:
         form = CampaignTestEmailForm()
     return render(request, 'campaigns/test_email_form.html', {

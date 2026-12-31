@@ -7,7 +7,7 @@ from smtplib import (
 )
 
 from django.contrib.sites.shortcuts import get_current_site
-from django.core.mail import EmailMultiAlternatives, get_connection
+from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -150,7 +150,12 @@ def send_campaign_email_test(email, recipient_list):
     else:
         unsubscribe_absolute_url = '#'
     context = get_test_email_context(unsub=unsubscribe_absolute_url)
-    return send_campaign_email(email, context, recipient_list, is_test=True)
+    connection = email.campaign.mailing_list.get_email_connection() if email.campaign.mailing_list else None
+    try:
+        return send_campaign_email(email, context, recipient_list, connection, is_test=True)
+    except (SMTPException, OSError):
+        logger.exception('Could not send a test of "%s".' % email.uuid)
+        return False
 
 
 def send_campaign(campaign):
@@ -170,7 +175,7 @@ def send_campaign(campaign):
         campaign.email.enable_open_tracking()
 
     try:
-        with get_connection() as connection:
+        with campaign.mailing_list.get_email_connection() as connection:
             for subscriber in campaign.get_recipients():
                 if not this_start.exists():
                     logger.warning('Campaign "%s" was taken over by another worker.' % campaign.pk)

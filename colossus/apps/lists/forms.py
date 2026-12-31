@@ -198,9 +198,19 @@ class MailingListSMTPForm(forms.ModelForm):
         model = MailingList
         fields = ('smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_use_tls', 'smtp_use_ssl',
                   'smtp_timeout', 'smtp_ssl_keyfile', 'smtp_ssl_certfile')
+        widgets = {'smtp_password': forms.PasswordInput(render_value=True)}
+        help_texts = {
+            'smtp_host': _('Campaigns and emails of this list go through this server. '
+                           'Leave it empty to use the one of the site.')
+        }
 
     def clean(self):
         cleaned_data = super().clean()
+        if cleaned_data.get('smtp_use_tls') and cleaned_data.get('smtp_use_ssl'):
+            raise ValidationError(_('Choose TLS or SSL, not both. Port 587 is usually TLS and port 465 SSL.'),
+                                  code='tls_and_ssl')
+        if not cleaned_data.get('smtp_host'):
+            return cleaned_data
         smtp_email_backend = EmailBackend(
             host=cleaned_data.get('smtp_host'),
             port=cleaned_data.get('smtp_port'),

@@ -1,0 +1,17 @@
+#!/bin/bash
+# The web server, the worker and the scheduler in one container. The worker
+# reads the files people upload, so it has to share the disk with the web server.
+# If one of them stops, the container stops, and the host starts it again.
+set -eu
+
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput --verbosity 0
+
+celery --app=colossus worker --beat --schedule=/tmp/celerybeat-schedule --concurrency="${WORKERS:-2}" --loglevel=INFO &
+gunicorn colossus.wsgi --workers "${WEB_WORKERS:-2}" --bind "0.0.0.0:$PORT" --log-file - &
+trap 'kill $(jobs -p) 2>/dev/null' TERM INT
+wait -n
+code=$?
+kill $(jobs -p) 2>/dev/null || true
+wait
+exit "$code"

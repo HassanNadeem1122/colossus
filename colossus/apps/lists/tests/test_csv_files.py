@@ -85,3 +85,23 @@ class SmtpSettingsTests(AuthenticatedTestCase):
         url = reverse('lists:smtp', args=[MailingListFactory().pk])
         response = self.client.post(url, {'smtp_host': 'no-such-host.invalid', 'smtp_port': 25})
         self.assertContains(response, 'Could not connect')
+
+    def test_both_kinds_of_encryption(self):
+        url = reverse('lists:smtp', args=[MailingListFactory().pk])
+        response = self.client.post(url, {
+            'smtp_host': '127.0.0.1', 'smtp_port': 465, 'smtp_use_tls': 'on', 'smtp_use_ssl': 'on'
+        })
+        self.assertContains(response, 'Choose TLS or SSL, not both')
+
+    def test_going_back_to_the_mail_server_of_the_site(self):
+        mailing_list = MailingListFactory(smtp_host='mail.example.com', smtp_username='ann', smtp_password='secret')
+        with override_settings(EMAIL_HOST='no-such-host.invalid'):
+            response = self.client.post(reverse('lists:smtp', args=[mailing_list.pk]), {'smtp_host': ''})
+        self.assertEqual(response.status_code, 302)
+        mailing_list.refresh_from_db()
+        self.assertEqual(mailing_list.smtp_host, '')
+
+    def test_the_password_is_not_on_the_screen(self):
+        mailing_list = MailingListFactory(smtp_password='secret')
+        page = self.client.get(reverse('lists:smtp', args=[mailing_list.pk])).content.decode()
+        self.assertRegex(page, r'<input type="password" name="smtp_password"')

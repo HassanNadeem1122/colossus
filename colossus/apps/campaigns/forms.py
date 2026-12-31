@@ -119,7 +119,7 @@ class CampaignTestEmailForm(forms.Form):
 
     def send(self, email):
         recipient_email = self.cleaned_data.get('email')
-        send_campaign_email_test(email, recipient_email)
+        return send_campaign_email_test(email, recipient_email)
 
 
 class EmailEditorForm(forms.Form):

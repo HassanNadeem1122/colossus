@@ -39,13 +39,13 @@ PRIVATE_MEDIA_ROOT = os.path.join(BASE_DIR, 'media/private')
 
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 
-EMAIL_HOST = config('MAILGUN_SMTP_SERVER')
+EMAIL_HOST = config('MAILGUN_SMTP_SERVER', default=EMAIL_HOST)
 
-EMAIL_PORT = config('MAILGUN_SMTP_PORT', cast=int)
+EMAIL_PORT = config('MAILGUN_SMTP_PORT', default=EMAIL_PORT, cast=int)
 
-EMAIL_HOST_USER = config('MAILGUN_SMTP_LOGIN')
+EMAIL_HOST_USER = config('MAILGUN_SMTP_LOGIN', default=EMAIL_HOST_USER)
 
-EMAIL_HOST_PASSWORD = config('MAILGUN_SMTP_PASSWORD')
+EMAIL_HOST_PASSWORD = config('MAILGUN_SMTP_PASSWORD', default=EMAIL_HOST_PASSWORD)
 
 
 # ==============================================================================

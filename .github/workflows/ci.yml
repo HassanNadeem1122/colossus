@@ -42,6 +42,53 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
 
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3.12
+        ports: ["5672:5672"]
+        options: --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker build -t colossus .
+      - name: Start it
+        run: >
+          docker run -d --name colossus --network host
+          -e SECRET_KEY=only-for-this-check-0123456789-abcdefghijklmnopqrstuvwxyz
+          -e DATABASE_URL=postgres://postgres:ci-only@127.0.0.1:5432/postgres
+          -e CELERY_BROKER_URL=amqp://guest:guest@127.0.0.1:5672//
+          colossus
+      - name: The site and its style sheet load, and the worker answers
+        run: |
+          get() { curl -sSf --retry 30 --retry-delay 2 --retry-all-errors -H 'X-Forwarded-Proto: https' "http://127.0.0.1:8000$1"; }
+          css=$(get /setup/ | grep -o '/static/[^"]*\.css' | head -1)
+          test -n "$css"
+          get "$css" > /dev/null
+          docker exec colossus celery --app=colossus inspect ping --timeout 20
+      - name: The container stops when the worker dies
+        run: |
+          docker exec colossus python -c "
+          import os, signal
+          for pid in filter(str.isdigit, os.listdir('/proc')):
+              if b'celery' in open('/proc/%s/cmdline' % pid, 'rb').read() and int(pid) != os.getpid():
+                  os.kill(int(pid), signal.SIGKILL)
+          "
+          test "$(timeout 60 docker wait colossus)" != 0
+          ! docker logs colossus 2>&1 | grep -i 'permission denied\|traceback'
+      - name: Logs
+        if: failure()
+        run: docker logs colossus | tail -n 80
+
   lint:
     runs-on: ubuntu-latest
     steps:

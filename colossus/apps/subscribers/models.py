@@ -511,7 +511,8 @@ class SubscriptionFormTemplate(models.Model):
             subject=self.subject,
             body=plain_text_message,
             from_email=self.get_from_email(),
-            to=[to]
+            to=[to],
+            connection=self.mailing_list.get_email_connection()
         )
         email.attach_alternative(rich_text_message, 'text/html')
         email.send()
