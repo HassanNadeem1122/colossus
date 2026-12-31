@@ -64,6 +64,18 @@ class CsvFileTests(AuthenticatedTestCase):
                 Subscriber.objects.all().delete()
                 self.assertEqual(self.people(content), expected)
 
+    def test_headings_that_hide_the_separator(self):
+        for content in (
+            '\r\nemail;name\r\nann@example.com;Ann\r\n',
+            'email;"Name, first"\r\nann@example.com;Ann\r\n',
+            'email;Name, first\r\nann@example.com;Ann\r\n',
+            'email,"Name; first"\r\nann@example.com,Ann\r\n',
+            'email\tName, first\r\nann@example.com\tAnn\r\n',
+        ):
+            with self.subTest(content=content):
+                Subscriber.objects.all().delete()
+                self.assertEqual(self.people(content.encode()), [('ann@example.com', 'Ann')])
+
     def test_a_file_with_nothing_in_it(self):
         self.upload(b'\r\n')
 

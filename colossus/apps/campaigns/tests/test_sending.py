@@ -39,7 +39,7 @@ class MailHandler(socketserver.StreamRequestHandler):
     def handle(self):
         self.server.connections += 1
         if self.server.connections > self.server.connection_limit:
-            return self.say('421 busy')
+            return self.say(self.server.refusal)
         self.say('220 ready')
         messages = 0
         for line in self.rfile:
@@ -60,10 +60,11 @@ class MailHandler(socketserver.StreamRequestHandler):
 class MailServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
-    def __init__(self, message_limit, connection_limit=1000):
+    def __init__(self, message_limit=1000, connection_limit=1000, refusal='421 busy'):
         super().__init__(('127.0.0.1', 0), MailHandler)
         self.message_limit = message_limit
         self.connection_limit = connection_limit
+        self.refusal = refusal
         self.connections = 0
         self.received = []
 
@@ -131,6 +132,24 @@ class MailServerHangsUpTests(SendingTestCase):
         self.assertEqual(len(set(server.received + second.received)), 25)
         self.assertEqual(self.status(campaign), CampaignStatus.SENT)
 
+    def test_a_server_that_says_no_to_the_second_connection(self):
+        """It isn't always a 421. A full server or a login limit has other numbers."""
+        for refusal in ('450 try later', '454 temporary problem', '535 too many logins', '554 no service'):
+            with self.subTest(refusal=refusal):
+                Subscriber.objects.all().delete()
+                campaign = self.create_campaign(subscribers=25)
+                with MailServer(message_limit=10, connection_limit=1, refusal=refusal) as server, server.settings():
+                    with self.assertLogs('colossus.apps.campaigns.api', 'ERROR') as logs:
+                        campaign.send()
+                self.assertEqual(len(server.received), 10)
+                self.assertEqual(len(logs.records), 1)
+                self.assertEqual(self.status(campaign), CampaignStatus.PAUSED)
+
+                with MailServer() as second, second.settings():
+                    Campaign.objects.get(pk=campaign.pk).send()
+                self.assertEqual(len(second.received), 15)
+                self.assertEqual(len(set(server.received + second.received)), 25)
+
     def test_no_server_at_all(self):
         campaign = self.create_campaign(subscribers=1)
         with MailServer(message_limit=1) as server:
@@ -195,6 +214,51 @@ class SendTwiceTests(SendingTestCase):
         self.assertTrue(campaign.send())
         self.assertEqual(self.status(campaign), CampaignStatus.SENT)
 
+    def test_a_job_that_waited_long_is_not_stopped_once_it_runs(self):
+        campaign = self.create_campaign(subscribers=1, status=CampaignStatus.QUEUED)
+        long_ago = timezone.now() - datetime.timedelta(minutes=11)
+        Campaign.objects.filter(pk=campaign.pk).update(send_date=long_ago, create_date=long_ago)
+        with mock.patch('colossus.apps.campaigns.tasks.send_campaign') as send:
+            send.side_effect = lambda claimed: self.assertFalse(Campaign.objects.get(pk=claimed.pk).can_start)
+            send_campaign_task(campaign.pk)
+        send.assert_called_once()
+
+    def test_a_worker_that_comes_back_stops(self):
+        """
+        It hung on the network, somebody sent the campaign on, and then it woke up.
+        """
+        campaign = self.create_campaign(subscribers=5)
+        long_ago = timezone.now() - datetime.timedelta(minutes=11)
+
+        def send_on():
+            if len(server.received) == 2:
+                claimed = Campaign.objects.filter(pk=campaign.pk)
+                claimed.update(send_date=long_ago, create_date=long_ago)
+                Activity.objects.filter(activity_type=ActivityTypes.SENT).update(date=long_ago)
+                with mock.patch('colossus.apps.campaigns.models.send_campaign_task.delay'):
+                    resumed.append(Campaign.objects.get(pk=campaign.pk).send())
+
+        resumed = []
+        real = Subscriber.create_activity
+
+        def create_activity(subscriber, *args, **kwargs):
+            activity = real(subscriber, *args, **kwargs)
+            send_on()
+            return activity
+
+        with MailServer() as server, server.settings(), \
+                mock.patch.object(Subscriber, 'create_activity', create_activity), \
+                self.assertLogs('colossus.apps.campaigns.api', 'WARNING'):
+            campaign.send()
+            self.assertEqual(resumed, [True])
+            self.assertEqual(len(server.received), 2)
+            self.assertEqual(self.status(campaign), CampaignStatus.QUEUED)
+        with MailServer() as second, second.settings():
+            send_campaign_task(campaign.pk)
+        self.assertEqual(len(second.received), 3)
+        self.assertEqual(len(set(server.received + second.received)), 5)
+        self.assertEqual(self.status(campaign), CampaignStatus.SENT)
+
     def test_a_sent_campaign_stays_sent(self):
         campaign = self.create_campaign(subscribers=1, status=CampaignStatus.SENT)
         self.assertFalse(campaign.send())
@@ -208,6 +272,22 @@ class LinksWithParametersTests(SendingTestCase):
         response = self.client.get(reverse('subscribers:click', args=[link.uuid, subscriber.uuid]))
         self.assertEqual(response['Location'], 'https://shop.example/?a=1&b=2&copy=3')
 
+    def test_a_link_corrected_during_a_pause_stays_corrected(self):
+        content = ('<a href="https://shop.example/typo">Shop</a> <a href="https://blog.example/">Blog</a> '
+                   '<a href="{{ unsub }}">Unsubscribe</a>')
+        campaign = self.create_campaign(subscribers=3, content=content)
+        with MailServer(message_limit=1, connection_limit=1) as server, server.settings():
+            with self.assertLogs('colossus.apps.campaigns.api', 'ERROR'):
+                campaign.send()
+        Link.objects.filter(index=0).update(url='https://shop.example/fixed')
+        with MailServer() as second, second.settings():
+            Campaign.objects.get(pk=campaign.pk).send()
+        self.assertEqual(len(second.received), 2)
+        self.assertEqual(
+            list(Link.objects.order_by('index').values_list('url', flat=True)),
+            ['https://shop.example/fixed', 'https://blog.example/']
+        )
+
     def test_links_from_before(self):
         link = LinkFactory(url='https://shop.example/?a=1&amp;b=2')
         other = LinkFactory(url='https://shop.example/?a=1&b=2')
@@ -216,6 +296,19 @@ class LinksWithParametersTests(SendingTestCase):
         other.refresh_from_db()
         self.assertEqual(link.url, 'https://shop.example/?a=1&b=2')
         self.assertEqual(other.url, link.url)
+
+
+class RatesAfterAPauseTests(SendingTestCase):
+    def test_people_who_left_in_between_still_count(self):
+        campaign = self.create_campaign(subscribers=6)
+        with MailServer(message_limit=4, connection_limit=1) as server, server.settings():
+            with self.assertLogs('colossus.apps.campaigns.api', 'ERROR'):
+                campaign.send()
+        Subscriber.objects.filter(email=server.received[0]).update(status=Status.UNSUBSCRIBED)
+        with MailServer() as second, second.settings():
+            Campaign.objects.get(pk=campaign.pk).send()
+        self.assertEqual(len(server.received + second.received), 6)
+        self.assertEqual(Campaign.objects.get(pk=campaign.pk).recipients_count, 6)
 
 
 class NobodyWasSentYetTests(TestCase):

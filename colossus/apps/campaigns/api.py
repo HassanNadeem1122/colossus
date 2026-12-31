@@ -86,8 +86,7 @@ def send_campaign_email(email, context, to, connection=None, is_test=False):
             if connection is None or not is_hang_up(error):
                 raise
             # Many mail servers close the connection after a number of messages.
-            connection.close()
-            connection.open()
+            connect_again(connection)
             message.send(fail_silently=False)
         return True
     except (SMTPException, ValueError) as error:  # Django raises ValueError for an address it can't read
@@ -95,6 +94,19 @@ def send_campaign_email(email, context, to, connection=None, is_test=False):
             raise
         logger.exception('Could not send email "%s".' % email.uuid)
         return False
+
+
+def connect_again(connection):
+    """
+    A server can refuse the new connection with any number, for example 454
+    for too many logins. That says nothing about the message, so it must not
+    look like one that was refused.
+    """
+    try:
+        connection.close()
+        connection.open()
+    except SMTPException as error:
+        raise SMTPServerDisconnected('The mail server refused a new connection: %s' % error) from error
 
 
 def is_hang_up(error):
@@ -144,6 +156,11 @@ def send_campaign_email_test(email, recipient_list):
 def send_campaign(campaign):
     campaign.status = CampaignStatus.DELIVERING
     campaign.save(update_fields=['status'])
+    # Every start has its own date. If the date changes, somebody sent the
+    # campaign on while this worker hung, and another worker has it now.
+    this_start = type(campaign).objects.filter(
+        pk=campaign.pk, status=CampaignStatus.DELIVERING, send_date=campaign.send_date
+    )
     site = get_current_site(request=None)  # get site based on SITE_ID
 
     if campaign.track_clicks:
@@ -155,6 +172,9 @@ def send_campaign(campaign):
     try:
         with get_connection() as connection:
             for subscriber in campaign.get_recipients():
+                if not this_start.exists():
+                    logger.warning('Campaign "%s" was taken over by another worker.' % campaign.pk)
+                    return
                 if not subscriber.activities.filter(activity_type=ActivityTypes.SENT, email=campaign.email).exists():
                     sent = send_campaign_email_subscriber(campaign.email, subscriber, site, connection)
                     if sent:
@@ -171,4 +191,4 @@ def send_campaign(campaign):
         campaign.status = CampaignStatus.SENT
 
     campaign.mailing_list.update_open_and_click_rate()
-    campaign.save(update_fields=['status'])
+    this_start.update(status=campaign.status)

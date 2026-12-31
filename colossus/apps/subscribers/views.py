@@ -156,7 +156,7 @@ def unsubscribe_manual(request, mailing_list_uuid):
 
 
 @csrf_exempt
-@require_http_methods(['GET', 'HEAD', 'POST'])
+@require_http_methods(['GET', 'POST'])
 @ratelimit(key=ip_address_key, rate='5/5m', method='GET', block=True)
 def unsubscribe(request, mailing_list_uuid, subscriber_uuid, campaign_uuid):
     """
@@ -164,6 +164,7 @@ def unsubscribe(request, mailing_list_uuid, subscriber_uuid, campaign_uuid):
     services send a POST when somebody uses their own unsubscribe button
     (RFC 8058). Those come from the service's servers, so they can't have a
     CSRF token, and a limit per IP address would stop them after a few people.
+    Programs that check links send a HEAD, and that must not unsubscribe anybody.
     """
     mailing_list = get_object_or_404(MailingList, uuid=mailing_list_uuid)
 

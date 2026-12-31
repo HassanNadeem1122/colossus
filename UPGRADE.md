@@ -7,7 +7,7 @@
 | Django | 2.1.5 | 5.2.20 |
 | Python | 3.6 | 3.12 |
 | Published security problems in Django, from pip-audit | 32 | 0 |
-| The app's tests | 207 pass | 256 pass |
+| The app's tests | 207 pass | 265 pass |
 
 It went in steps: 2.1 to 2.2, then 3.2, then 4.2, then 5.2. Each step is one commit, and all 207 tests passed at each one before the next began. Two of them count the hidden fields on a page and got a new number at the last step, because the log-out button adds one.
 
@@ -65,13 +65,13 @@ The app also ran on a server set up from its own files in `bin` and `etc`, with 
 | Gmail's kind of unsubscribe request for twelve people | All twelve were taken off the list |
 | 60 sign-ups from one address with a made-up IP each time | The limit still stopped them |
 
-If the worker is killed, the email in the air at that moment can arrive twice. There is no way to know whether the mail server had already taken it.
+If the worker is killed, the email in the air at that moment can arrive twice. There is no way to know whether the mail server had already taken it. The same goes for a worker that hangs for over ten minutes while somebody presses Send again. When it wakes up it sees that another one has the campaign, and stops.
 
 ## Old bugs that turned up
 
 These were in the original too. Each has a test that fails on the old version.
 
-- **A campaign could stop halfway and still say "Sent".** Mail servers close the connection after a while. With one that did so after 10 emails, 10 of 25 people got the campaign. The app now connects again. If the server stays away, the campaign is paused and its page has a button to send the rest.
+- **A campaign could stop halfway and still say "Sent".** Mail servers close the connection after a while. With one that did so after 10 emails, 10 of 25 people got the campaign. The app now connects again. If the server stays away or refuses the new connection, the campaign is paused and its page has a button to send the rest.
 - **Two clicks on Send started two jobs.** Now the second one does nothing.
 - **The unsubscribe button in Gmail didn't work.** Gmail sends it as a POST and the app answered with an error. [Google asks for this](https://support.google.com/mail/answer/81126) from anyone who sends over 5,000 emails a day.
 - Links with more than one parameter were changed on the way. `?a=1&b=2` arrived as `?a=1&amp;b=2`, so shops and partner programs could miss the second part. A migration repairs the links already saved.
@@ -93,8 +93,9 @@ These were in the original too. Each has a test that fails on the old version.
 
 1. Look at your campaigns. Any campaign still marked as scheduled with a date in the past will go out on the first run.
 2. Back up the database. There are five migrations. Four ran on the test data without changing a value. The fifth, `campaigns/0005`, repairs saved links that contain `&amp;`.
-3. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
-4. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
+3. The links in campaign emails start with `https` now when you use the production settings, because those settings send every `http` request on to `https` and the unsubscribe button in Gmail doesn't follow. Set `COLOSSUS_HTTPS_ONLY=False` if you don't want that.
+4. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
+5. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
 
 ## What wasn't tested
 
@@ -106,7 +107,11 @@ These were in the original too. Each has a test that fails on the old version.
 
 Two weak spots of the original are closed. `SECRET_KEY` has a public default, and the production settings no longer start with it. The rate limits believed any IP address a visitor made up, and the nginx file now replaces it. If you use another proxy, make sure it does the same.
 
-One is still there. Each web process counts for itself, so with three of them a limit of ten can let thirty through. A shared cache would fix that, and this app has none.
+Three are still there.
+
+- Each web process counts for itself, so with three of them a limit of ten can let thirty through. A shared cache would fix that, and this app has none.
+- The unsubscribe link works with one click. Some companies have a program that opens every link in an email to check it, and that takes the person off the list.
+- If a mail server hangs up at the same person every time, the campaign pauses there every time. Take that person off the list and send the rest.
 
 ## Compare them yourself
 

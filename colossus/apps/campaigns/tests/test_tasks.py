@@ -1,4 +1,5 @@
 import datetime
+from unittest import mock
 
 from django.core import mail
 from django.urls import reverse
@@ -40,6 +41,24 @@ class SendScheduledCampaignsTests(TestCase):
         send_scheduled_campaigns_task()
         self.assertEqual(self.status(campaign), CampaignStatus.SENT)
         self.assertIn('Hello', [message.subject for message in mail.outbox])
+
+    def test_one_that_is_taken_back_at_the_last_moment_stays(self):
+        """While the first one goes out, somebody changes their mind about the others."""
+        first, draft, later = (self.schedule(minutes=-minutes) for minutes in (3, 2, 1))
+        next_week = timezone.now() + datetime.timedelta(days=7)
+        send = Campaign.send
+
+        def send_and_change(campaign, *args, **kwargs):
+            if campaign.pk == first.pk:
+                Campaign.objects.filter(pk=draft.pk).update(status=CampaignStatus.DRAFT)
+                Campaign.objects.filter(pk=later.pk).update(send_date=next_week)
+            return send(campaign, *args, **kwargs)
+
+        with mock.patch.object(Campaign, 'send', send_and_change):
+            send_scheduled_campaigns_task()
+        self.assertEqual(self.status(first), CampaignStatus.SENT)
+        self.assertEqual(self.status(draft), CampaignStatus.DRAFT)
+        self.assertEqual(self.status(later), CampaignStatus.SCHEDULED)
 
     def test_one_that_fails_does_not_hold_up_the_next(self):
         broken, fine = self.schedule(minutes=-2), self.schedule(minutes=-1)

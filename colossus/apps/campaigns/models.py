@@ -150,14 +150,28 @@ class Campaign(models.Model):
             queryset = queryset.filter(tags=self.tag)
         return queryset
 
-    def send(self) -> bool:
+    def count_recipients(self) -> int:
+        """
+        Who has the campaign already and who will get it. Somebody can leave
+        the list between the first part and the rest, and still counts.
+        """
+        Activity = apps.get_model('subscribers', 'Activity')
+        have_it = Activity.objects.filter(email__campaign=self, activity_type=ActivityTypes.SENT).values('subscriber')
+        return have_it.distinct().count() + self.get_recipients().exclude(pk__in=have_it).count()
+
+    def send(self, scheduled=False) -> bool:
         """
         Put the campaign in the queue, unless it is there already.
+
+        :param scheduled: Only if it is still scheduled and its time has come
         """
         with transaction.atomic():
-            if not Campaign.objects.select_for_update().get(pk=self.pk).can_start:
+            current = Campaign.objects.select_for_update().get(pk=self.pk)
+            if not current.can_start:
                 return False
-            self.recipients_count = self.get_recipients().count()
+            if scheduled and not (current.is_scheduled and current.send_date <= timezone.now()):
+                return False
+            self.recipients_count = self.count_recipients()
             self.send_date = timezone.now()
             self.status = CampaignStatus.QUEUED
             for email in self.emails.select_related('template').all():
@@ -165,7 +179,7 @@ class Campaign(models.Model):
                     email.template.last_used_date = timezone.now()
                     email.template.last_used_campaign_id = self.pk
                     email.template.save()
-            self.save()
+            self.save(update_fields=['recipients_count', 'send_date', 'status'])
         send_campaign_task.delay(self.pk)
         return True
 
@@ -404,14 +418,16 @@ class Email(models.Model):
         context_dict.update({self.BASE_TEMPLATE_VAR: self.base_template})
         return self._render(self.child_template_string, context_dict)
 
-    def _enable_click_tracking(self, html, index=0):
+    def _enable_click_tracking(self, html, index=0, links=None):
         urls = re.findall(r'(?i)(href=["\']?)(https?://[^"\' >]+)', html)
         for data in urls:
             href = data[0]
             url = data[1]
             # In HTML the "&" in an address is written "&amp;".
             target = re.sub(r'(?i)&(amp|#38|#x26);', '&', url)
-            link, created = Link.objects.get_or_create(email=self, url=target, index=index)
+            link = links.get(index) if links else None
+            if link is None:
+                link, created = Link.objects.get_or_create(email=self, url=target, index=index)
             current_site = get_current_site(request=None)
             protocol = 'http'
             domain = current_site.domain
@@ -425,10 +441,13 @@ class Email(models.Model):
         return html, index
 
     def enable_click_tracking(self):
-        self.template_content, index = self._enable_click_tracking(self.template_content)
+        # When a campaign is sent on after a pause its links are there already,
+        # and one may have been corrected in the meantime.
+        links = {link.index: link for link in self.links.order_by('-pk')}
+        self.template_content, index = self._enable_click_tracking(self.template_content, links=links)
         blocks = self.get_blocks()
         for key, html in blocks.items():
-            blocks[key], index = self._enable_click_tracking(html, index)
+            blocks[key], index = self._enable_click_tracking(html, index, links)
         self.set_blocks(blocks)
 
     def enable_open_tracking(self):

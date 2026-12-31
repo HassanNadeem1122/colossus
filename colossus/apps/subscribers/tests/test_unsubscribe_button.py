@@ -45,6 +45,24 @@ class UnsubscribeButtonTests(TestCase):
         self.assertFalse(Subscriber.objects.filter(status=Status.SUBSCRIBED).exists())
 
 
+class UnsubscribeLinkTests(TestCase):
+    def test_a_program_that_checks_links_takes_nobody_off_the_list(self):
+        cache.clear()
+        subscriber = SubscriberFactory(status=Status.SUBSCRIBED)
+        url = reverse('subscribers:unsubscribe', kwargs={
+            'mailing_list_uuid': subscriber.mailing_list.uuid,
+            'subscriber_uuid': subscriber.uuid,
+            'campaign_uuid': CampaignFactory().uuid,
+        })
+        self.client.head(url)
+        subscriber.refresh_from_db()
+        self.assertEqual(subscriber.status, Status.SUBSCRIBED)
+
+        self.assertEqual(self.client.get(url).status_code, 302)
+        subscriber.refresh_from_db()
+        self.assertEqual(subscriber.status, Status.UNSUBSCRIBED)
+
+
 class UnsubscribeFormTests(TestCase):
     def test_other_capital_letters(self):
         subscriber = SubscriberFactory(email='Ann@example.com', status=Status.SUBSCRIBED)

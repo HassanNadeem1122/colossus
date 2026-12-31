@@ -1,4 +1,5 @@
 import csv
+import re
 from datetime import datetime, timezone
 from io import StringIO
 from typing import Iterator, List
@@ -18,10 +19,19 @@ def read_csv(path: str) -> Iterator[List[str]]:
     except UnicodeDecodeError:
         with open(path, encoding='cp1252', errors='replace', newline='') as csvfile:
             text = csvfile.read()
-    first = text.split('\n', 1)[0]
-    delimiter = next((sign for sign in ',;\t' if sign in first), ',')
-    rows = csv.reader(StringIO(text, newline=''), delimiter=delimiter)
+    rows = csv.reader(StringIO(text, newline=''), delimiter=find_delimiter(text))
     return (row for row in rows if any(cell.strip() for cell in row))
+
+
+def find_delimiter(text: str) -> str:
+    """
+    The sign that is most often in the headings, leaving out what is in quotes.
+    With as many of each it isn't the comma, which people also write in names.
+    """
+    headings = next((line for line in text.splitlines() if line.strip()), '')
+    headings = re.sub(r'"[^"]*"', '', headings)
+    delimiter = max(';\t,', key=headings.count)
+    return delimiter if delimiter in headings else ','
 
 
 def convert_date(str_date: str) -> datetime:
