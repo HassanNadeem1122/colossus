@@ -1,6 +1,6 @@
-import csv
 import json
 import uuid
+from itertools import islice
 
 from django.contrib.auth import get_user_model
 from django.db import models
@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from colossus.apps.lists.constants import ImportStatus, ImportStrategies
+from colossus.apps.lists.utils import read_csv
 from colossus.apps.subscribers.constants import Status, TemplateKeys
 from colossus.storage import PrivateMediaStorage
 
@@ -83,7 +84,7 @@ class MailingList(models.Model):
         qs = self.get_active_subscribers() \
             .exclude(last_sent=None) \
             .aggregate(Avg('click_rate'))
-        self.click_rate = round(qs.get('click_rate__avg', 0.9), 4)
+        self.click_rate = round(qs['click_rate__avg'] or 0.0, 4)
         self.save(update_fields=['click_rate'])
         return self.click_rate
 
@@ -91,7 +92,7 @@ class MailingList(models.Model):
         qs = self.get_active_subscribers() \
             .exclude(last_sent=None) \
             .aggregate(Avg('open_rate'))
-        self.open_rate = round(qs.get('open_rate__avg', 0.0), 4)
+        self.open_rate = round(qs['open_rate__avg'] or 0.0, 4)
         self.save(update_fields=['open_rate'])
         return self.open_rate
 
@@ -102,8 +103,8 @@ class MailingList(models.Model):
             open=Avg('open_rate'),
             click=Avg('click_rate')
         )
-        self.open_rate = round(qs.get('open', 0.0), 4)
-        self.click_rate = round(qs.get('click', 0.0), 4)
+        self.open_rate = round(qs['open'] or 0.0, 4)
+        self.click_rate = round(qs['click'] or 0.0, 4)
         self.save(update_fields=['open_rate', 'click_rate'])
 
     def _get_form_template(self, form_template_key: str):
@@ -202,35 +203,21 @@ class SubscriberImport(models.Model):
 
     def get_headings(self):
         if self.__cached_headings is None:
-            with open(self.file.path, 'r') as csvfile:
-                reader = csv.reader(csvfile)
-                csv_headings = next(reader)
-                self.__cached_headings = csv_headings
+            self.__cached_headings = next(read_csv(self.file.path), [])
         return self.__cached_headings
 
     def get_str_headings(self):
         return ', '.join(self.get_headings())
 
     def get_rows(self, limit=None):
-        rows = list()
-        with open(self.file.path, 'r') as csvfile:
-            reader = csv.reader(csvfile)
-            # skip header
-            next(reader)
-            for index, row in enumerate(reader):
-                if index == limit:
-                    break
-                rows.append(row)
-        return rows
+        rows = read_csv(self.file.path)
+        next(rows, None)  # skip header
+        return list(islice(rows, limit))
 
     def get_preview(self):
         return self.get_rows(limit=10)
 
     def set_size(self, save=True):
-        with open(self.file.path, 'r') as csvfile:
-            dialect = csv.Sniffer().sniff(csvfile.read(1024))
-            csvfile.seek(0)
-            reader = csv.reader(csvfile, dialect)
-            self.size = sum(1 for row in reader)
+        self.size = sum(1 for row in read_csv(self.file.path))
         if save:
             self.save(update_fields=['size'])

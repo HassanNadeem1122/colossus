@@ -1,4 +1,4 @@
-from smtplib import SMTPAuthenticationError
+from smtplib import SMTPAuthenticationError, SMTPException
 from typing import Dict, List
 
 from django import forms
@@ -219,6 +219,10 @@ class MailingListSMTPForm(forms.ModelForm):
             raise ValidationError(_('Connection refused'), code='connection_refused')
         except SMTPAuthenticationError as err:
             raise ValidationError(str(err), code='auth_error')
+        except (SMTPException, OSError) as err:  # a wrong name, no answer, the wrong kind of encryption
+            raise ValidationError(_('Could not connect: %(error)s'), code='connection_error', params={'error': err})
+        finally:
+            smtp_email_backend.close()
         return cleaned_data
 
 

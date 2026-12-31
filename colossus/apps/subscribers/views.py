@@ -32,9 +32,6 @@ logger = logging.getLogger(__name__)
 @csrf_exempt
 @require_POST
 def manage(request):
-    for k, v in request.POST.items():
-        print('%s ==> %s' % (k, v))
-
     subject = request.POST.get('subject', '')
     subject = subject.strip().lower()
     if subject == 'unsubscribe':
@@ -158,9 +155,17 @@ def unsubscribe_manual(request, mailing_list_uuid):
     })
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
 @ratelimit(key=ip_address_key, rate='5/5m', method='GET', block=True)
 def unsubscribe(request, mailing_list_uuid, subscriber_uuid, campaign_uuid):
+    """
+    A person follows the link in the email with a GET. Gmail and other mail
+    services send a POST when somebody uses their own unsubscribe button
+    (RFC 8058). Those come from the service's servers, so they can't have a
+    CSRF token, and a limit per IP address would stop them after a few people.
+    Programs that check links send a HEAD, and that must not unsubscribe anybody.
+    """
     mailing_list = get_object_or_404(MailingList, uuid=mailing_list_uuid)
 
     try:
@@ -172,6 +177,11 @@ def unsubscribe(request, mailing_list_uuid, subscriber_uuid, campaign_uuid):
         campaign = Campaign.objects.get(uuid=campaign_uuid)
     except Campaign.DoesNotExist:
         campaign = None
+
+    if request.method == 'POST':
+        if subscriber.status == Status.SUBSCRIBED:
+            subscriber.unsubscribe(request, campaign)
+        return HttpResponse('Unsubscribed.', content_type='text/plain')
 
     if subscriber.status != Status.SUBSCRIBED:
         return HttpResponse('This email address was not found in our list.', content_type='text/plain')

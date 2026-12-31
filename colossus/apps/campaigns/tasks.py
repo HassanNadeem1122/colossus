@@ -16,11 +16,17 @@ logger = logging.getLogger(__name__)
 def send_campaign_task(campaign_id):
     Campaign = apps.get_model('campaigns', 'Campaign')
     try:
+        # One statement, so that of two workers only one can have it. The date
+        # is new because the campaign may have waited in the queue for long.
+        claimed = Campaign.objects \
+            .filter(pk=campaign_id, status=CampaignStatus.QUEUED) \
+            .update(status=CampaignStatus.DELIVERING, send_date=timezone.now())
         campaign = Campaign.objects.get(pk=campaign_id)
-        if campaign.status == CampaignStatus.QUEUED:
+        if claimed:
             send_campaign(campaign)
-            mail_managers('Mailing campaign has been sent',
-                          'Your campaign "%s" is on its way to your subscribers!' % campaign.email.subject)
+            if campaign.status == CampaignStatus.SENT:
+                mail_managers('Mailing campaign has been sent',
+                              'Your campaign "%s" is on its way to your subscribers!' % campaign.email.subject)
         else:
             logger.warning('Campaign "%s" was placed in a queue with status "%s".' % (campaign_id,
                                                                                       campaign.get_status_display()))
@@ -35,7 +41,7 @@ def send_scheduled_campaigns_task():
     if campaigns.exists():
         for campaign in campaigns:
             try:
-                campaign.send()
+                campaign.send(scheduled=True)
             except Exception:
                 logger.exception('Could not send the scheduled campaign "%s".' % campaign.pk)
 

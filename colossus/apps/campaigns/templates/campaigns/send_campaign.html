@@ -20,6 +20,9 @@
       {{ campaign.mailing_list.get_active_subscribers.count }} subscribers from the list
       <strong>{{ campaign.mailing_list.name }}</strong>.
     </p>
+    {% if campaign.is_stopped %}
+      <p>{% blocktrans with sent=campaign.sent_count %}{{ sent }} of them have it already and won't get it again.{% endblocktrans %}</p>
+    {% endif %}
     <form method="post" class="mb-2">
       {% csrf_token %}
       <button class="btn btn-success btn-lg" type="submit" role="button">{% trans 'Send campaign' %}</button>

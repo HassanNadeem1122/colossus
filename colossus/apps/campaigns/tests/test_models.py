@@ -1,3 +1,5 @@
+from html import unescape
+
 from django.contrib.sites.shortcuts import get_current_site
 from django.urls import reverse
 
@@ -103,7 +105,7 @@ class TestEmailEnableClickTracking(TestCase):
                 a_tag = tag[1] % tag[0]
                 html, index = self.email._enable_click_tracking(a_tag)
                 self.assertIn(f'://{self.current_site.domain}/track/click/', html)
-                self.assertEqual(1, models.Link.objects.filter(url=tag[0]).count())
+                self.assertEqual(1, models.Link.objects.filter(url=unescape(tag[0])).count())
 
     def test_link_finder_regex_invalid_links(self):
         """

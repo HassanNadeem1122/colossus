@@ -1,36 +1,41 @@
+from django.utils.html import format_html
+
 from .constants import ActivityTypes
 
 SUBSCRIBED_TEMPLATE = '''
 <div class="jumbotron text-center mb-0">
     <i data-feather="user-plus" stroke-width="1" class="text-muted" height="64px" width="64px"></i>
-    <h4>Subscribed to the List %s</h4>
-    <p class="text-muted mb-0">on %s</p>
+    <h4>Subscribed to the List {}</h4>
+    <p class="text-muted mb-0">on {}</p>
 </div>'''
 
-UNSUBSCRIBED_TEMPLATE = '<small class="text-muted">%s</small> <strong>Unsubscribed</strong>.'
+UNSUBSCRIBED_TEMPLATE = '<small class="text-muted">{}</small> <strong>Unsubscribed</strong>.'
 
-UNSUBSCRIBED_CAMPAIGN_TEMPLATE = '''<small class="text-muted">%s</small>
-                                    <strong>Unsubscribed</strong> via <a href="%s">%s</a>.'''
+UNSUBSCRIBED_CAMPAIGN_TEMPLATE = '''<small class="text-muted">{}</small>
+                                    <strong>Unsubscribed</strong> via <a href="{}">{}</a>.'''
 
-OPENED_TEMPLATE = '<small class="text-muted">%s</small> <strong>Opened</strong> the email <a href="%s">%s</a>.'
+OPENED_TEMPLATE = '<small class="text-muted">{}</small> <strong>Opened</strong> the email <a href="{}">{}</a>.'
 
-SENT_TEMPLATE = '<small class="text-muted">%s</small> <strong>Was sent</strong> the email <a href="%s">%s</a>.'
+SENT_TEMPLATE = '<small class="text-muted">{}</small> <strong>Was sent</strong> the email <a href="{}">{}</a>.'
 
-CLICKED_TEMPLATE = '''<small class="text-muted">%s</small> <strong>Clicked</strong>
-                      <a href="%s">a link</a> in the email <a href="%s">%s</a>.'''
+CLICKED_TEMPLATE = '''<small class="text-muted">{}</small> <strong>Clicked</strong>
+                      <a href="{}">a link</a> in the email <a href="{}">{}</a>.'''
 
-IMPORTED_TEMPLATE = '<small class="text-muted">%s</small> <strong>Imported</strong> to the List %s'
+IMPORTED_TEMPLATE = '<small class="text-muted">{}</small> <strong>Imported</strong> to the List {}'
 
-CLEANED_TEMPLATE = '<small class="text-muted">%s</small> <strong>Cleaned</strong> from the List.'
+CLEANED_TEMPLATE = '<small class="text-muted">{}</small> <strong>Cleaned</strong> from the List.'
 
 
 def render_unsubscribe_activity(activity):
     if activity.campaign is not None:
-        return UNSUBSCRIBED_CAMPAIGN_TEMPLATE % (activity.get_formatted_date(),
-                                                 activity.campaign.get_absolute_url(),
-                                                 activity.campaign.name)
+        return format_html(
+            UNSUBSCRIBED_CAMPAIGN_TEMPLATE,
+            activity.get_formatted_date(),
+            activity.campaign.get_absolute_url(),
+            activity.campaign.name
+        )
     else:
-        return UNSUBSCRIBED_TEMPLATE % activity.get_formatted_date()
+        return format_html(UNSUBSCRIBED_TEMPLATE, activity.get_formatted_date())
 
 
 def render_activity(activity):
@@ -53,32 +58,37 @@ def render_activity(activity):
     subscriber.
     """
     renderers = {
-        ActivityTypes.SUBSCRIBED: lambda a: SUBSCRIBED_TEMPLATE % (
+        ActivityTypes.SUBSCRIBED: lambda a: format_html(
+            SUBSCRIBED_TEMPLATE,
             a.subscriber.mailing_list.name,
             a.get_formatted_date()
         ),
         ActivityTypes.UNSUBSCRIBED: render_unsubscribe_activity,
-        ActivityTypes.SENT: lambda a: SENT_TEMPLATE % (
+        ActivityTypes.SENT: lambda a: format_html(
+            SENT_TEMPLATE,
             a.get_formatted_date(),
             a.email.campaign.get_absolute_url(),
             a.email.campaign.name
         ),
-        ActivityTypes.OPENED: lambda a: OPENED_TEMPLATE % (
+        ActivityTypes.OPENED: lambda a: format_html(
+            OPENED_TEMPLATE,
             a.get_formatted_date(),
             a.email.campaign.get_absolute_url(),
             a.email.campaign.name
         ),
-        ActivityTypes.CLICKED: lambda a: CLICKED_TEMPLATE % (
+        ActivityTypes.CLICKED: lambda a: format_html(
+            CLICKED_TEMPLATE,
             a.get_formatted_date(),
             a.link.url,
             a.link.email.campaign.get_absolute_url(),
             a.link.email.campaign.name
         ),
-        ActivityTypes.IMPORTED: lambda a: IMPORTED_TEMPLATE % (
+        ActivityTypes.IMPORTED: lambda a: format_html(
+            IMPORTED_TEMPLATE,
             a.get_formatted_date(),
             a.subscriber.mailing_list.name,
         ),
-        ActivityTypes.CLEANED: lambda a: CLEANED_TEMPLATE % a.get_formatted_date()
+        ActivityTypes.CLEANED: lambda a: format_html(CLEANED_TEMPLATE, a.get_formatted_date())
     }
     renderer = renderers[activity.activity_type]
     html = renderer(activity)

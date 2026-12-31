@@ -106,5 +106,10 @@ class UnsubscribeForm(forms.Form):
 
     def unsubscribe(self, request):
         email = self.cleaned_data.get('email')
-        subscriber = Subscriber.objects.get(email=email, mailing_list=self.mailing_list)
-        subscriber.unsubscribe(request)
+        # clean() ignores upper and lower case, so this has to as well.
+        for subscriber in Subscriber.objects.filter(
+            email__iexact=email,
+            mailing_list=self.mailing_list,
+            status=Status.SUBSCRIBED
+        ):
+            subscriber.unsubscribe(request)

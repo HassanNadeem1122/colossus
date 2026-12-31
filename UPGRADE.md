@@ -7,7 +7,7 @@
 | Django | 2.1.5 | 5.2.20 |
 | Python | 3.6 | 3.12 |
 | Published security problems in Django, from pip-audit | 32 | 0 |
-| The app's tests | 207 pass | 236 pass |
+| The app's tests | 207 pass | 265 pass |
 
 It went in steps: 2.1 to 2.2, then 3.2, then 4.2, then 5.2. Each step is one commit, and all 207 tests passed at each one before the next began. Two of them count the hidden fields on a page and got a new number at the last step, because the log-out button adds one.
 
@@ -52,9 +52,32 @@ The time zone data matters if you still run the old version. It has the rules fr
 
 The first row of the table of broken things didn't come from this comparison. It keeps mail in memory, and Django checks the addresses in the part that talks to a mail server. A later review of the code found it. Both versions then sent mail to a small SMTP server on the same laptop, to 13 awkward names in two campaigns and a round of sign-up emails. The old version sent 36 of the 39, twelve of them to the wrong address. This one sends all 39 to the right one.
 
+## On a real server
+
+The app also ran on a server set up from its own files in `bin` and `etc`, with nginx, gunicorn, supervisor, PostgreSQL 16, RabbitMQ 3.12 and Postfix. The server is an Ubuntu 24.04 machine from GitHub. [Every change to this repo sets it up again](.github/workflows/server.yml) and runs these checks.
+
+| What was done | What happened |
+|---|---|
+| 1,000 people imported, then two clicks on Send | One campaign went out |
+| Postfix restarted while it was going out | It paused, was sent on, and all 1,000 got it once |
+| The Celery worker killed in the middle of the next campaign | It stopped, the page said how far it got, and Send reached the rest |
+| RabbitMQ restarted before a scheduled campaign | It went out on its own, not before its time |
+| Gmail's kind of unsubscribe request for twelve people | All twelve were taken off the list |
+| 60 sign-ups from one address with a made-up IP each time | The limit still stopped them |
+
+If the worker is killed, the email in the air at that moment can arrive twice. There is no way to know whether the mail server had already taken it. The same goes for a worker that hangs for over ten minutes while somebody presses Send again. When it wakes up it sees that another one has the campaign, and stops.
+
 ## Old bugs that turned up
 
-These were in the original too. Each has its own commit and a test that fails on the old version.
+These were in the original too. Each has a test that fails on the old version.
+
+- **A campaign could stop halfway and still say "Sent".** Mail servers close the connection after a while. With one that did so after 10 emails, 10 of 25 people got the campaign. The app now connects again. If the server stays away or refuses the new connection, the campaign is paused and its page has a button to send the rest.
+- **Two clicks on Send started two jobs.** Now the second one does nothing.
+- **The unsubscribe button in Gmail didn't work.** Gmail sends it as a POST and the app answered with an error. [Google asks for this](https://support.google.com/mail/answer/81126) from anyone who sends over 5,000 emails a day.
+- Links with more than one parameter were changed on the way. `?a=1&b=2` arrived as `?a=1&amp;b=2`, so shops and partner programs could miss the second part. A migration repairs the links already saved.
+- Somebody who joined as `Bob@example.com` and typed `bob@example.com` to leave got a crash.
+- CSV files that Excel saves with accents in them crashed the import.
+- A wrong mail server name crashed the settings page.
 
 - **Scheduled campaigns went out at once.** The check was the wrong way round. A campaign planned for next week went out within a minute, and one whose time had passed never did.
 - One CSV import broke the notifications page for the person who ran it.
@@ -69,19 +92,26 @@ These were in the original too. Each has its own commit and a test that fails on
 ## Before you deploy it
 
 1. Look at your campaigns. Any campaign still marked as scheduled with a date in the past will go out on the first run.
-2. Back up the database. There are four migrations. On the test data they ran without changing a value.
-3. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
-4. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
+2. Back up the database. There are five migrations. Four ran on the test data without changing a value. The fifth, `campaigns/0005`, repairs saved links that contain `&amp;`.
+3. The links in campaign emails start with `https` now when you use the production settings, because those settings send every `http` request on to `https` and the unsubscribe button in Gmail doesn't follow. Set `COLOSSUS_HTTPS_ONLY=False` if you don't want that.
+4. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
+5. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
 
 ## What wasn't tested
 
-- Mail went to memory, to files or to a small SMTP server on the same laptop. It never went through a real provider or Mailgun.
-- A Celery worker sent a campaign to 54 people through a queue made of files. RabbitMQ wasn't tried.
-- The production settings ran under gunicorn, with the headers a proxy would send. nginx wasn't there. Heroku wasn't either, only the step that collects its static files.
+- Mail went to a Postfix server on the same machine. It never went through a real provider or Mailgun, and never to a real inbox.
+- The server had a certificate it made for itself, and one worker. Heroku wasn't tried, only the step that collects its static files.
+- The largest campaign had 1,000 people. Speed wasn't measured.
 - In a browser, only the login, one preview and the log-out button were checked by hand.
 - The data was made up. A real database has surprises that a script doesn't think of, so try a copy of yours first.
 
-Two weak spots of the original are still there, because changing them changes how people set it up. `SECRET_KEY` has a public default, so always set your own. The rate limits trust the `X-Forwarded-For` header, which a visitor can fake unless your proxy replaces it.
+Two weak spots of the original are closed. `SECRET_KEY` has a public default, and the production settings no longer start with it. The rate limits believed any IP address a visitor made up, and the nginx file now replaces it. If you use another proxy, make sure it does the same.
+
+Three are still there.
+
+- Each web process counts for itself, so with three of them a limit of ten can let thirty through. A shared cache would fix that, and this app has none.
+- The unsubscribe link works with one click. Some companies have a program that opens every link in an email to check it, and that takes the person off the list.
+- If a mail server hangs up at the same person every time, the campaign pauses there every time. Take that person off the list and send the rest.
 
 ## Compare them yourself
 

@@ -1,7 +1,6 @@
 """
 Collection of Celery tasks for the lists app.
 """
-import csv
 import json
 import logging
 from typing import Dict, Union
@@ -22,6 +21,7 @@ from colossus.apps.subscribers.constants import ActivityTypes, Status
 from colossus.apps.subscribers.models import Domain, Subscriber
 
 from .models import MailingList, SubscriberImport
+from .utils import read_csv
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -100,74 +100,72 @@ def import_subscribers(subscriber_import_id: Union[str, int]) -> str:
                 subscriber_updated = 0
                 subscriber_skipped = 0
 
-                with open(subscriber_import.file.path, 'r') as csvfile:
-                    reader = csv.reader(csvfile)
+                rows = read_csv(subscriber_import.file.path)
 
-                    # FIXME: determine if needs to skip the first line or not
-                    if True:
-                        next(reader)
+                # FIXME: determine if needs to skip the first line or not
+                next(rows)
 
-                    with transaction.atomic():
-                        for row in reader:
-                            subscriber = None
+                with transaction.atomic():
+                    for row in rows:
+                        subscriber = None
 
-                            defaults = {'status': subscriber_import.subscriber_status}
+                        defaults = {'status': subscriber_import.subscriber_status}
 
-                            for column_index, subscriber_field_name in columns_mapping.items():
-                                field_parser = ImportFields.PARSERS[subscriber_field_name]
-                                cleaned_field_data = field_parser(row[column_index])
-                                defaults[subscriber_field_name] = cleaned_field_data
+                        for column_index, subscriber_field_name in columns_mapping.items():
+                            field_parser = ImportFields.PARSERS[subscriber_field_name]
+                            cleaned_field_data = field_parser(row[column_index])
+                            defaults[subscriber_field_name] = cleaned_field_data
 
-                            email_name, domain_part = defaults['email'].rsplit('@', 1)
-                            domain_name = '@' + domain_part
+                        email_name, domain_part = defaults['email'].rsplit('@', 1)
+                        domain_name = '@' + domain_part
 
-                            try:
-                                email_domain = cached_domains[domain_name]
-                            except KeyError:
-                                email_domain, created = Domain.objects.get_or_create(name=domain_name)
-                                cached_domains[domain_name] = email_domain
+                        try:
+                            email_domain = cached_domains[domain_name]
+                        except KeyError:
+                            email_domain, created = Domain.objects.get_or_create(name=domain_name)
+                            cached_domains[domain_name] = email_domain
 
-                            defaults['domain'] = email_domain
+                        defaults['domain'] = email_domain
 
-                            subscriber_queryset = Subscriber.objects.filter(
+                        subscriber_queryset = Subscriber.objects.filter(
+                            email__iexact=defaults['email'],
+                            mailing_list_id=subscriber_import.mailing_list_id,
+                        )
+                        subscriber_exists = subscriber_queryset.exists()
+
+                        if subscriber_import.strategy == ImportStrategies.CREATE:
+                            if not subscriber_exists:
+                                subscriber = Subscriber.objects.create(
+                                    mailing_list_id=subscriber_import.mailing_list_id,
+                                    **defaults
+                                )
+                                subscriber_created += 1
+                            else:
+                                subscriber_skipped += 1
+
+                        elif subscriber_import.strategy == ImportStrategies.UPDATE:
+                            if subscriber_exists:
+                                subscriber_queryset.update(update_date=timezone.now(), **defaults)
+                                subscriber = subscriber_queryset.get()
+                                subscriber_updated += 1
+                            else:
+                                subscriber_skipped += 1
+
+                        elif subscriber_import.strategy == ImportStrategies.UPDATE_OR_CREATE:
+                            subscriber, created = Subscriber.objects.update_or_create(
                                 email__iexact=defaults['email'],
                                 mailing_list_id=subscriber_import.mailing_list_id,
+                                defaults=defaults
                             )
-                            subscriber_exists = subscriber_queryset.exists()
+                            if created:
+                                subscriber_created += 1
+                            else:
+                                subscriber.update_date = timezone.now()
+                                subscriber.save(update_fields=['update_date'])
+                                subscriber_updated += 1
 
-                            if subscriber_import.strategy == ImportStrategies.CREATE:
-                                if not subscriber_exists:
-                                    subscriber = Subscriber.objects.create(
-                                        mailing_list_id=subscriber_import.mailing_list_id,
-                                        **defaults
-                                    )
-                                    subscriber_created += 1
-                                else:
-                                    subscriber_skipped += 1
-
-                            elif subscriber_import.strategy == ImportStrategies.UPDATE:
-                                if subscriber_exists:
-                                    subscriber_queryset.update(update_date=timezone.now(), **defaults)
-                                    subscriber = subscriber_queryset.get()
-                                    subscriber_updated += 1
-                                else:
-                                    subscriber_skipped += 1
-
-                            elif subscriber_import.strategy == ImportStrategies.UPDATE_OR_CREATE:
-                                subscriber, created = Subscriber.objects.update_or_create(
-                                    email__iexact=defaults['email'],
-                                    mailing_list_id=subscriber_import.mailing_list_id,
-                                    defaults=defaults
-                                )
-                                if created:
-                                    subscriber_created += 1
-                                else:
-                                    subscriber.update_date = timezone.now()
-                                    subscriber.save(update_fields=['update_date'])
-                                    subscriber_updated += 1
-
-                            if subscriber is not None:
-                                subscriber.create_activity(ActivityTypes.IMPORTED)
+                        if subscriber is not None:
+                            subscriber.create_activity(ActivityTypes.IMPORTED)
 
                 subscriber_import.mailing_list.update_subscribers_count()
                 import_status = ImportStatus.COMPLETED

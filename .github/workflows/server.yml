@@ -1,0 +1,25 @@
+name: Server
+
+# The files in bin and etc on a real Ubuntu server. See upgrade/server.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: nginx, PostgreSQL, RabbitMQ, Postfix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sudo bash upgrade/server/setup.sh
+      - run: sudo /home/colossus/venv/bin/python upgrade/server/check.py
+      - name: Logs
+        if: failure()
+        run: sudo tail -n 60 /home/colossus/logs/*.log /var/log/postfix.log
