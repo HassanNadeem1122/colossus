@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from typing import Optional
 
@@ -78,6 +79,25 @@ def get_location(ip_address: str) -> Optional[City]:
     except AddressNotFoundError:
         logger.warning('Address not found for ip_address = "%s"' % ip_address)
     return city
+
+
+def quote_name(name: str) -> str:
+    """
+    Get a name ready for an email header.
+
+    A name like "Acme, Inc." needs quotes. Without them the comma ends the
+    first address and starts another. Same rule as email.utils.formataddr, but
+    letters like "é" are left for Django to encode.
+    """
+    name = ' '.join(name.split())
+    if re.search(r'[][\\()<>@,:;".]', name):
+        name = '"%s"' % re.sub(r'[\\"]', r'\\\g<0>', name)
+    return name
+
+
+def format_address(name: str, email: str) -> str:
+    name = quote_name(name)
+    return '%s <%s>' % (name, email) if name else email
 
 
 def is_uuid(uuid_value: str) -> bool:

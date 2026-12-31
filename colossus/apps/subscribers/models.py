@@ -1,8 +1,10 @@
 import hashlib
 import uuid
+from email.utils import parseaddr
 from typing import Optional
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.mail import EmailMultiAlternatives
 from django.db import models, transaction
@@ -26,7 +28,7 @@ from colossus.apps.subscribers.tasks import (
     update_click_rate, update_open_rate,
     update_rates_after_subscriber_deletion, update_subscriber_location,
 )
-from colossus.utils import get_absolute_url, get_client_ip
+from colossus.utils import format_address, get_absolute_url, get_client_ip
 
 from .activities import render_activity
 from .constants import ActivityTypes, Status, TemplateKeys
@@ -195,9 +197,7 @@ class Subscriber(models.Model):
         return url
 
     def get_email(self):
-        if self.name:
-            return '%s <%s>' % (self.name, self.email)
-        return self.email
+        return format_address(self.name, self.email)
 
     def confirm_subscription(self, request):
         ip_address = get_client_ip(request)
@@ -454,9 +454,10 @@ class SubscriptionFormTemplate(models.Model):
         return form_class
 
     def get_from_email(self):
-        if self.from_name:
-            return '%s <%s>' % (self.from_name, self.from_email)
-        return self.from_email
+        email = self.from_email
+        if self.from_name and not email:  # a list can have a sender's name and no address
+            email = parseaddr(settings.DEFAULT_FROM_EMAIL)[1]
+        return format_address(self.from_name, email)
 
     def render_template(self, extra_context: Optional[dict] = None, form_kwargs: Optional[dict] = None):
         if extra_context is None:

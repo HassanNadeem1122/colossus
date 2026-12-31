@@ -18,7 +18,7 @@
         <div class="media-body">
           <div class="row">
             <div class="col-9">
-              <h5 class="mt-0">{{ subscriber.get_email }}</h5>
+              <h5 class="mt-0">{% if subscriber.name %}{{ subscriber.name }} &lt;{{ subscriber.email }}&gt;{% else %}{{ subscriber.email }}{% endif %}</h5>
               <p class="mb-2">Added to the list on {{ subscriber.confirm_date }}</p>
               <p class="mb-2">
                 {{ subscriber|status_badge }}

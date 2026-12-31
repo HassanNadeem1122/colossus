@@ -59,7 +59,7 @@
             <i data-feather="check-circle" class="mr-3 text-success"></i>
             <div>
               <h5 class="mb-1">{% trans 'From' %}</h5>
-              <p class="mb-0">{{ campaign.email.get_from }}</p>
+              <p class="mb-0">{% if campaign.email.from_name %}{{ campaign.email.from_name }} &lt;{{ campaign.email.from_email }}&gt;{% else %}{{ campaign.email.from_email }}{% endif %}</p>
             </div>
           </div>
           <a href="{% url 'campaigns:campaign_edit_from' campaign.pk %}" role="button" class="btn btn-outline-secondary">{% trans 'Edit from' %}</a>

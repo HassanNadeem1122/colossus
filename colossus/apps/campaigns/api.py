@@ -1,5 +1,6 @@
 import logging
 import re
+from email.header import Header
 from smtplib import SMTPException
 
 from django.contrib.sites.shortcuts import get_current_site
@@ -11,7 +12,7 @@ import html2text
 
 from colossus.apps.campaigns.constants import CampaignStatus
 from colossus.apps.subscribers.constants import ActivityTypes
-from colossus.utils import get_absolute_url
+from colossus.utils import get_absolute_url, quote_name
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +45,10 @@ def send_campaign_email(email, context, to, connection=None, is_test=False):
 
     headers = dict()
     if not is_test:
+        # Django would encode the whole header, and mail programs couldn't find the id.
+        name = quote_name(email.campaign.mailing_list.name)
         headers['List-ID'] = '%s <%s.list-id.%s>' % (
-            email.campaign.mailing_list.name,
+            name if name.isascii() else Header(name, 'utf-8').encode(linesep=''),
             email.campaign.mailing_list.uuid,
             context['domain']
         )
@@ -76,8 +79,8 @@ def send_campaign_email(email, context, to, connection=None, is_test=False):
     try:
         message.send(fail_silently=False)
         return True
-    except SMTPException:
-        logger.exception('Could not send email "%s" due to SMTP error.' % email.uuid)
+    except (SMTPException, ValueError):  # Django raises ValueError for an address it can't read
+        logger.exception('Could not send email "%s".' % email.uuid)
         return False
 
 
