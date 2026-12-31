@@ -31,6 +31,7 @@ INSTALLED_APPS = [
 
     'debug_toolbar',
     'crispy_forms',
+    'crispy_bootstrap4',
 
     'colossus.apps.accounts',
     'colossus.apps.campaigns',
@@ -114,8 +115,6 @@ LANGUAGE_CODE = config('LANGUAGE_CODE', default='en-us')
 TIME_ZONE = config('TIME_ZONE', default='UTC')
 
 USE_I18N = True
-
-USE_L10N = True
 
 USE_TZ = True
 
@@ -224,7 +223,13 @@ GEOIP_PATH = os.path.join(BASE_DIR, 'bin/GeoLite2')
 # THIRD-PARTY APPS SETTINGS
 # ==============================================================================
 
+CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap4'
+
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
+
+# django-ratelimit wants a cache that all processes share. This project never
+# had one, so each process counts for itself, as it always did.
+SILENCED_SYSTEM_CHECKS = ['django_ratelimit.E003', 'django_ratelimit.W001']
 
 CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='amqp://localhost')
 
