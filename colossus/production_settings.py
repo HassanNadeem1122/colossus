@@ -3,7 +3,9 @@
 import logging
 
 import sentry_sdk
-from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.logging import (
+    LoggingIntegration, ignore_logger_for_events,
+)
 
 from .settings import *
 
@@ -66,8 +68,11 @@ LOGGING = {
 # ==============================================================================
 
 # Raven sent warnings as events of their own. sentry-sdk only sends errors
-# unless it is told otherwise. Without a DSN nothing is sent.
+# unless it is told otherwise. It would also copy every log line from INFO up,
+# with the name and address of whoever logs in, so that is off. It doesn't look
+# at the handlers above. Without a DSN nothing is sent.
+ignore_logger_for_events('django.security.DisallowedHost')
 sentry_sdk.init(
     dsn=config('SENTRY_DSN', default=''),
-    integrations=[LoggingIntegration(event_level=logging.WARNING)],
+    integrations=[LoggingIntegration(level=None, event_level=logging.WARNING)],
 )

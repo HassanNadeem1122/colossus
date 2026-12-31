@@ -34,7 +34,10 @@ def send_scheduled_campaigns_task():
     campaigns = Campaign.objects.filter(status=CampaignStatus.SCHEDULED, send_date__lte=timezone.now())
     if campaigns.exists():
         for campaign in campaigns:
-            campaign.send()
+            try:
+                campaign.send()
+            except Exception:
+                logger.exception('Could not send the scheduled campaign "%s".' % campaign.pk)
 
 
 @shared_task

@@ -1,12 +1,13 @@
 from django.core.files.base import ContentFile
 from django.urls import reverse
 
-from colossus.apps.lists.constants import ImportStatus
+from colossus.apps.lists.constants import ImportStatus, ImportStrategies
 from colossus.apps.lists.models import SubscriberImport
 from colossus.apps.lists.tasks import import_subscribers
 from colossus.apps.lists.tests.factories import MailingListFactory
 from colossus.apps.notifications.constants import Actions
 from colossus.apps.notifications.models import Notification
+from colossus.apps.subscribers.tests.factories import SubscriberFactory
 from colossus.test.testcases import AuthenticatedTestCase
 
 
@@ -15,8 +16,10 @@ class ImportNotificationTests(AuthenticatedTestCase):
         super().setUp()
         self.mailing_list = MailingListFactory(name='News & more')
 
-    def run_import(self, text):
-        import_ = SubscriberImport(user=self.user, mailing_list=self.mailing_list, status=ImportStatus.QUEUED)
+    def run_import(self, text, **options):
+        import_ = SubscriberImport(
+            user=self.user, mailing_list=self.mailing_list, status=ImportStatus.QUEUED, **options
+        )
         import_.set_columns_mapping({0: 'email'})
         import_.file.save('people.csv', ContentFile(text), save=True)
         self.addCleanup(import_.file.delete, save=False)
@@ -32,6 +35,12 @@ class ImportNotificationTests(AuthenticatedTestCase):
         self.run_import('email\nana@example.com\nbo@example.com\n')
         for html in self.read_pages():
             self.assertIn('2 created, 0 updated, and 0 ignored to list News &amp; more', html)
+
+    def test_an_import_that_only_updates(self):
+        SubscriberFactory(mailing_list=self.mailing_list, email='ana@example.com')
+        self.run_import('email\nana@example.com\nbo@example.com\n', strategy=ImportStrategies.UPDATE)
+        for html in self.read_pages():
+            self.assertIn('0 created, 1 updated, and 1 ignored', html)
 
     def test_a_failed_import(self):
         with self.assertLogs('colossus.apps.lists.tasks', 'ERROR'):
