@@ -43,6 +43,13 @@ INSTALLED_APPS = [
 
 SITE_ID = 1
 
+# The tables were made with 32-bit keys. Keep them until there is a reason to
+# rewrite every table.
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+# Django 3.0 changed the default to DENY. The email previews are iframes.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
+
 ROOT_URLCONF = 'colossus.urls'
 
 WSGI_APPLICATION = 'colossus.wsgi.application'

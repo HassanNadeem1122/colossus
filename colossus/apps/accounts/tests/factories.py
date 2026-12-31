@@ -3,7 +3,7 @@ import factory
 from colossus.apps.accounts.models import User
 
 
-class UserFactory(factory.DjangoModelFactory):
+class UserFactory(factory.django.DjangoModelFactory):
     """
     User's Factory class. It uses the built-in method `django.contrib.auth.get_user_model` to get User model.
     Default password is: 123

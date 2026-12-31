@@ -9,7 +9,7 @@ from colossus.apps.subscribers.models import (
 )
 
 
-class DomainFactory(factory.DjangoModelFactory):
+class DomainFactory(factory.django.DjangoModelFactory):
     name = '@colossusmail.com'
 
     class Meta:
@@ -17,7 +17,7 @@ class DomainFactory(factory.DjangoModelFactory):
         django_get_or_create = ('name',)
 
 
-class SubscriberFactory(factory.DjangoModelFactory):
+class SubscriberFactory(factory.django.DjangoModelFactory):
     email = factory.Sequence(lambda n: f'subscriber_{n}@colossusmail.com')
     domain = factory.SubFactory(DomainFactory)
     mailing_list = factory.SubFactory(MailingListFactory)
@@ -29,7 +29,7 @@ class SubscriberFactory(factory.DjangoModelFactory):
         django_get_or_create = ('email',)
 
 
-class ActivityFactory(factory.DjangoModelFactory):
+class ActivityFactory(factory.django.DjangoModelFactory):
     date = timezone.now()
     ip_address = '127.0.0.1'
     subscriber = factory.SubFactory(SubscriberFactory)
@@ -38,7 +38,7 @@ class ActivityFactory(factory.DjangoModelFactory):
         model = Activity
 
 
-class SubscriptionFormTemplateFactory(factory.DjangoModelFactory):
+class SubscriptionFormTemplateFactory(factory.django.DjangoModelFactory):
     key = TemplateKeys.SUBSCRIBE_FORM
     mailing_list = factory.SubFactory(MailingListFactory)
 
@@ -47,7 +47,7 @@ class SubscriptionFormTemplateFactory(factory.DjangoModelFactory):
         django_get_or_create = ('key',)
 
 
-class TagFactory(factory.DjangoModelFactory):
+class TagFactory(factory.django.DjangoModelFactory):
     name = factory.Sequence(lambda n: f'tag_{n}')
     mailing_list = factory.SubFactory(MailingListFactory)
 

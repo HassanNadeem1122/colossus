@@ -6,7 +6,7 @@ from colossus.apps.notifications.constants import Actions
 from colossus.apps.notifications.models import Notification
 
 
-class NotificationFactory(factory.DjangoModelFactory):
+class NotificationFactory(factory.django.DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     action = Actions.IMPORT_COMPLETED
     text = '{"mailing_list_id": 999, "created": 0, "updated": 0, "ignored": 0}'
