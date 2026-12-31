@@ -31,13 +31,13 @@ def qs(context, **kwargs):
 
 @register.filter
 def get(collection: Any, key: Any):
-    if type(collection) == list or type(collection) == tuple:
+    if isinstance(collection, (list, tuple)):
         try:
             key = int(key)
             return collection[key]
         except Exception:
             return ''
-    elif type(collection) == dict:
+    elif isinstance(collection, dict):
         return collection.get(key, '')
     else:
         return ''

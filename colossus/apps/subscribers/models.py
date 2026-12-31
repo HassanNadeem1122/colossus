@@ -1,5 +1,6 @@
 import hashlib
 import uuid
+from typing import Optional
 from urllib.parse import urlencode
 
 from django.contrib.contenttypes.fields import GenericRelation
@@ -457,7 +458,7 @@ class SubscriptionFormTemplate(models.Model):
             return '%s <%s>' % (self.from_name, self.from_email)
         return self.from_email
 
-    def render_template(self, extra_context: dict = None, form_kwargs: dict = None):
+    def render_template(self, extra_context: Optional[dict] = None, form_kwargs: Optional[dict] = None):
         if extra_context is None:
             extra_context = dict()
 
@@ -491,7 +492,7 @@ class SubscriptionFormTemplate(models.Model):
         html = render_to_string(content_template_name, context)
         return html
 
-    def send(self, to: str, context: dict = None):
+    def send(self, to: str, context: Optional[dict] = None):
         """
         Send a confirm email/welcome email/goodbye email to a subscriber.
         If the SubscriptionFormTemplate instance is not an email, it will raise
