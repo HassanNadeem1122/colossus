@@ -1,18 +1,11 @@
 # flake8: noqa
 
-import raven
-from raven.exceptions import InvalidGitRepository
+import logging
+
+import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 from .settings import *
-
-# ==============================================================================
-# CORE SETTINGS
-# ==============================================================================
-
-INSTALLED_APPS += [
-    'raven.contrib.django.raven_compat',
-]
-
 
 # ==============================================================================
 # SECURITY SETTINGS
@@ -23,7 +16,6 @@ CSRF_COOKIE_HTTPONLY = True
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 7 * 52  # one year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_SSL_REDIRECT = True
-SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_SECURE = True
@@ -50,18 +42,14 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'console',
         },
-        'sentry': {
-            'level': 'INFO',
-            'class': 'raven.contrib.django.raven_compat.handlers.SentryHandler',
-        },
     },
     'loggers': {
         '': {
-            'handlers': ['console', 'sentry'],
+            'handlers': ['console'],
             'level': 'WARNING',
         },
         'colossus': {
-            'handlers': ['console', 'sentry'],
+            'handlers': ['console'],
             'level': 'INFO',
             'propagate': False,
         },
@@ -77,11 +65,10 @@ LOGGING = {
 # THIRD-PARTY APPS SETTINGS
 # ==============================================================================
 
-RAVEN_CONFIG = {
-    'dsn': config('SENTRY_DSN', default='')
-}
-
-try:
-    RAVEN_CONFIG['release'] = raven.fetch_git_sha(BASE_DIR)
-except InvalidGitRepository:
-    pass
+# The root logger above lets warnings through, and Raven sent those as events of
+# their own. sentry-sdk only sends errors unless it is told otherwise.
+# Without a DSN nothing is sent.
+sentry_sdk.init(
+    dsn=config('SENTRY_DSN', default=''),
+    integrations=[LoggingIntegration(event_level=logging.WARNING)],
+)

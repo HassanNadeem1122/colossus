@@ -45,7 +45,7 @@ class ProfileViewTests(AuthenticatedTestCase):
 
     def test_html_content(self):
         contents = (
-            ('<input type="hidden"', 1),
+            ('<input type="hidden"', 2),  # csrf tokens of the form and of the log-out button
             ('<input type="text"', 2),
             ('<input type="email"', 1),
             ('<select', 1)

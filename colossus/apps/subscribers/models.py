@@ -157,17 +157,18 @@ class Subscriber(models.Model):
         super().clean()
         self.email = self.__class__.objects.normalize_email(self.email)
 
-    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+    def save(self, *args, update_fields=None, **kwargs):
         if self.__email != self.email:
             email_name, domain_part = self.email.rsplit('@', 1)
             domain_name = '@' + domain_part
             email_domain, created = Domain.objects.get_or_create(name=domain_name)
             self.domain = email_domain
-            if update_fields is not None and 'domain' not in update_fields:
-                update_fields.append('domain')
+            if update_fields is not None:
+                # update_or_create() passes a set.
+                update_fields = {*update_fields, 'domain'}
             self.__email = self.email
 
-        super().save(force_insert, force_update, using, update_fields)
+        super().save(*args, update_fields=update_fields, **kwargs)
 
         if self.__status != self.status:
             self.mailing_list.update_subscribers_count()

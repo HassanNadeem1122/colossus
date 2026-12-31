@@ -90,7 +90,7 @@ class CampaignCreateViewTests(AuthenticatedTestCase):
 
     def test_html(self):
         response = self.client.get(self.url)
-        self.assertContains(response, '<input type="hidden"', 3)  # csrf_token, mailing_list, tag
+        self.assertContains(response, '<input type="hidden"', 4)  # csrf_token twice, mailing_list, tag
         self.assertContains(response, '<input type="text"', 1)  # name tag
 
 
