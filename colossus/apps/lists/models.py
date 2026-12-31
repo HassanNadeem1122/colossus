@@ -3,6 +3,7 @@ import uuid
 from itertools import islice
 
 from django.contrib.auth import get_user_model
+from django.core.mail import get_connection
 from django.db import models
 from django.db.models import Avg
 from django.urls import reverse
@@ -71,6 +72,25 @@ class MailingList(models.Model):
 
     def get_absolute_url(self):
         return reverse('mailing:subscribers', kwargs={'pk': self.pk})
+
+    def get_email_connection(self):
+        """
+        The mail server of this list, or the one from the settings if it has
+        none. A site that only prints its emails goes on printing them.
+        """
+        if not self.smtp_host:
+            return get_connection()
+        return get_connection(
+            host=self.smtp_host,
+            port=self.smtp_port,
+            username=self.smtp_username,
+            password=self.smtp_password,
+            use_tls=self.smtp_use_tls,
+            use_ssl=self.smtp_use_ssl,
+            timeout=self.smtp_timeout,
+            ssl_keyfile=self.smtp_ssl_keyfile,
+            ssl_certfile=self.smtp_ssl_certfile
+        )
 
     def get_active_subscribers(self):
         return self.subscribers.filter(status=Status.SUBSCRIBED)

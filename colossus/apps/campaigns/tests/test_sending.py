@@ -1,6 +1,7 @@
 """
 Sending to a real mail server, one that behaves the way they do in the wild.
 """
+import base64
 import datetime
 import importlib
 import socketserver
@@ -44,6 +45,14 @@ class MailHandler(socketserver.StreamRequestHandler):
         messages = 0
         for line in self.rfile:
             command = line[:4].upper()
+            if command == b'EHLO' and self.server.login:
+                self.say('250-hello')
+                self.say('250 AUTH PLAIN')
+                continue
+            if command == b'AUTH':
+                name, password = base64.b64decode(line.split()[2]).decode().split('\0')[1:]
+                self.say('235 ok' if (name, password) == self.server.login else '535 wrong password')
+                continue
             if command == b'MAIL' and messages == self.server.message_limit:
                 return self.say('421 too many messages on this connection')
             if command == b'RCPT':
@@ -60,11 +69,12 @@ class MailHandler(socketserver.StreamRequestHandler):
 class MailServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
-    def __init__(self, message_limit=1000, connection_limit=1000, refusal='421 busy'):
+    def __init__(self, message_limit=1000, connection_limit=1000, refusal='421 busy', login=None):
         super().__init__(('127.0.0.1', 0), MailHandler)
         self.message_limit = message_limit
         self.connection_limit = connection_limit
         self.refusal = refusal
+        self.login = login
         self.connections = 0
         self.received = []
 
@@ -96,7 +106,8 @@ class SendingTestCase(AuthenticatedTestCase):
         email.save()
         for number in range(subscribers):
             SubscriberFactory(
-                mailing_list=mailing_list, email='s%d@example.com' % number, name='', status=Status.SUBSCRIBED
+                mailing_list=mailing_list, email='s%d.%d@example.com' % (mailing_list.pk, number), name='',
+                status=Status.SUBSCRIBED
             )
         return campaign
 
@@ -157,6 +168,63 @@ class MailServerHangsUpTests(SendingTestCase):
         with settings, self.assertLogs('colossus.apps.campaigns.api', 'ERROR'):
             campaign.send()
         self.assertEqual(self.status(campaign), CampaignStatus.PAUSED)
+
+
+class OwnMailServerTests(SendingTestCase):
+    """A mailing list can have a mail server of its own."""
+    def use(self, mailing_list, server, password='secret'):
+        return self.client.post(reverse('lists:smtp', args=[mailing_list.pk]), {
+            'smtp_host': '127.0.0.1', 'smtp_port': server.server_address[1],
+            'smtp_username': 'ann', 'smtp_password': password,
+        })
+
+    def test_a_campaign(self):
+        campaign, other = self.create_campaign(subscribers=3), self.create_campaign(subscribers=2)
+        with MailServer(login=('ann', 'secret')) as own, MailServer() as default, default.settings():
+            self.assertEqual(self.use(campaign.mailing_list, own).status_code, 302)
+            Campaign.objects.get(pk=campaign.pk).send()
+            self.assertEqual((len(own.received), len(default.received)), (3, 0))
+            Campaign.objects.get(pk=other.pk).send()
+            self.assertEqual((len(own.received), len(default.received)), (3, 2))
+
+    def test_a_password_that_was_changed_pauses_the_campaign(self):
+        campaign = self.create_campaign(subscribers=3)
+        with MailServer(login=('ann', 'secret')) as own, MailServer() as default, default.settings():
+            self.use(campaign.mailing_list, own)
+            own.login = ('ann', 'new')
+            with self.assertLogs('colossus.apps.campaigns.api', 'ERROR'):
+                Campaign.objects.get(pk=campaign.pk).send()
+            self.assertEqual(self.status(campaign), CampaignStatus.PAUSED)
+            self.use(campaign.mailing_list, own, 'new')
+            Campaign.objects.get(pk=campaign.pk).send()
+            self.assertEqual((len(own.received), len(default.received)), (3, 0))
+
+    def test_welcome_and_test_emails(self):
+        campaign = self.create_campaign(subscribers=1)
+        with MailServer(login=('ann', 'secret')) as own, MailServer() as default, default.settings():
+            self.use(campaign.mailing_list, own)
+            campaign.mailing_list.refresh_from_db()
+            campaign.mailing_list.get_welcome_email_template().send('new@example.com')
+            self.client.post(reverse('campaigns:campaign_test_email', args=[campaign.pk]), {'email': 'me@example.com'})
+            self.assertEqual((own.received, default.received), (['new@example.com', 'me@example.com'], []))
+
+    def test_a_test_email_that_fails_says_so(self):
+        campaign = self.create_campaign(subscribers=1)
+        with MailServer() as gone:
+            settings = gone.settings()
+        with settings:
+            response = self.client.post(
+                reverse('campaigns:campaign_test_email', args=[campaign.pk]), {'email': 'me@example.com'}
+            )
+        self.assertContains(response, 'The test email could not be sent')
+
+    def test_without_a_mail_server_nothing_leaves(self):
+        """With the console as the site's way to send, a list must not send for real."""
+        campaign = self.create_campaign(subscribers=1)
+        with MailServer(login=('ann', 'secret')) as own:
+            self.use(campaign.mailing_list, own)
+            Campaign.objects.get(pk=campaign.pk).send()
+            self.assertEqual(own.received, [])
 
 
 class HangUpTests(SimpleTestCase):

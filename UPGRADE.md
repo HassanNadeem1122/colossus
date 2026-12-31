@@ -7,7 +7,7 @@
 | Django | 2.1.5 | 5.2.20 |
 | Python | 3.6 | 3.12 |
 | Published security problems in Django, from pip-audit | 32 | 0 |
-| The app's tests | 207 pass | 265 pass |
+| The app's tests | 207 pass | 273 pass |
 
 It went in steps: 2.1 to 2.2, then 3.2, then 4.2, then 5.2. Each step is one commit, and all 207 tests passed at each one before the next began. Two of them count the hidden fields on a page and got a new number at the last step, because the log-out button adds one.
 
@@ -67,6 +67,17 @@ The app also ran on a server set up from its own files in `bin` and `etc`, with 
 
 If the worker is killed, the email in the air at that moment can arrive twice. There is no way to know whether the mail server had already taken it. The same goes for a worker that hangs for over ten minutes while somebody presses Send again. When it wakes up it sees that another one has the campaign, and stops.
 
+It ran on a hosting service as well. The [Dockerfile](Dockerfile) went to Railway with a PostgreSQL and a RabbitMQ there, and a small test mail server that kept every email.
+
+| What was done on Railway | What happened |
+|---|---|
+| Two lists of 300 people imported from a file the way Excel saves it, with accents | All 600 were there |
+| One list with its own mail server and one without, two clicks on Send for each | Everyone got one email, through the right server |
+| The app restarted partway, the way a new deploy does it | 182 people had the email. Ten minutes later the page offered Send again, and the other 117 got theirs. Nobody got two |
+| The unsubscribe link and Gmail's button | Both worked over HTTPS |
+
+This was done once by hand, unlike the Ubuntu run. The Docker image itself is built and started on every change.
+
 ## Old bugs that turned up
 
 These were in the original too. Each has a test that fails on the old version.
@@ -74,6 +85,7 @@ These were in the original too. Each has a test that fails on the old version.
 - **A campaign could stop halfway and still say "Sent".** Mail servers close the connection after a while. With one that did so after 10 emails, 10 of 25 people got the campaign. The app now connects again. If the server stays away or refuses the new connection, the campaign is paused and its page has a button to send the rest.
 - **Two clicks on Send started two jobs.** Now the second one does nothing.
 - **The unsubscribe button in Gmail didn't work.** Gmail sends it as a POST and the app answered with an error. [Google asks for this](https://support.google.com/mail/answer/81126) from anyone who sends over 5,000 emails a day.
+- **A list's own mail server was never used.** You could enter one in the settings of a list and the app checked it, but every email still went through the site's server. Campaigns, test emails and the welcome, confirm and goodbye emails now use it.
 - Links with more than one parameter were changed on the way. `?a=1&b=2` arrived as `?a=1&amp;b=2`, so shops and partner programs could miss the second part. A migration repairs the links already saved.
 - Somebody who joined as `Bob@example.com` and typed `bob@example.com` to leave got a crash.
 - CSV files that Excel saves with accents in them crashed the import.
@@ -92,15 +104,16 @@ These were in the original too. Each has a test that fails on the old version.
 ## Before you deploy it
 
 1. Look at your campaigns. Any campaign still marked as scheduled with a date in the past will go out on the first run.
-2. Back up the database. There are five migrations. Four ran on the test data without changing a value. The fifth, `campaigns/0005`, repairs saved links that contain `&amp;`.
-3. The links in campaign emails start with `https` now when you use the production settings, because those settings send every `http` request on to `https` and the unsubscribe button in Gmail doesn't follow. Set `COLOSSUS_HTTPS_ONLY=False` if you don't want that.
-4. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
-5. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
+2. Look at the mail server settings of your lists. The old app saved them and never used them. This one sends through them, so an old wrong password there will stop that list.
+3. Back up the database. There are five migrations. Four ran on the test data without changing a value. The fifth, `campaigns/0005`, repairs saved links that contain `&amp;`.
+4. The links in campaign emails start with `https` now when you use the production settings, because those settings send every `http` request on to `https` and the unsubscribe button in Gmail doesn't follow. Set `COLOSSUS_HTTPS_ONLY=False` if you don't want that.
+5. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
+6. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
 
 ## What wasn't tested
 
-- Mail went to a Postfix server on the same machine. It never went through a real provider or Mailgun, and never to a real inbox.
-- The server had a certificate it made for itself, and one worker. Heroku wasn't tried, only the step that collects its static files.
+- Mail went to a Postfix server on the same machine and to a test server on Railway. It never went through a real provider or Mailgun, and never to a real inbox.
+- The server had a certificate it made for itself, and one worker. Railway ran the web server and the worker together in one container. Heroku wasn't tried, only the step that collects its static files.
 - The largest campaign had 1,000 people. Speed wasn't measured.
 - In a browser, only the login, one preview and the log-out button were checked by hand.
 - The data was made up. A real database has surprises that a script doesn't think of, so try a copy of yours first.

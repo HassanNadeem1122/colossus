@@ -62,6 +62,33 @@ http://127.0.0.1:8000/setup/
 
 PS: Campaign scheduling will not work out-of-the-box. You need to install a message broker and [setup Celery](https://simpleisbetterthancomplex.com/tutorial/2017/08/20/how-to-use-celery-with-django.html) properly.
 
+## Run it on a server
+
+The `Dockerfile` puts the web server, the Celery worker and the scheduler in one container. It needs PostgreSQL, RabbitMQ and a mail server.
+
+```commandline
+docker build -t colossus .
+docker run -p 8000:8000 --env-file colossus.env colossus
+```
+
+`colossus.env` holds the settings:
+
+```
+SECRET_KEY=a long random string
+ALLOWED_HOSTS=news.example.com
+DATABASE_URL=postgres://user:password@host:5432/colossus
+CELERY_BROKER_URL=amqp://user:password@host:5672//
+EMAIL_HOST=smtp.example.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=user
+EMAIL_HOST_PASSWORD=password
+DEFAULT_FROM_EMAIL=news@example.com
+```
+
+It expects HTTPS from the proxy in front of it, which a host like Railway gives you. Open `/setup/` as soon as it is up, because the first visitor there makes the admin account. CSV files that people upload stay inside the container, so a new deploy removes them. The subscribers are in the database.
+
+To use a plain Ubuntu server instead, start from the files in `bin` and `etc`. [upgrade/server/setup.sh](upgrade/server/setup.sh) installs everything with them.
+
 ## Tech Specs
 
 * Python 3.12
