@@ -10,6 +10,7 @@ import email.policy
 import io
 import os
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -49,6 +50,14 @@ def wait(what, condition, seconds=240):
         time.sleep(0.2)
     print(run('tail', '-n', '40', '/home/colossus/logs/celery_worker.log'))
     sys.exit('gave up waiting: %s' % what)
+
+
+def listening(port):
+    try:
+        socket.create_connection(('127.0.0.1', port), timeout=5).close()
+    except OSError:
+        return False
+    return True
 
 
 def visitor():
@@ -170,6 +179,8 @@ at_restart = sent(first)
 wait('the campaign to end', lambda: status(first) in (STATUS_SENT, STATUS_PAUSED))
 print('      Postfix restarted after %d of %d' % (at_restart, PEOPLE))
 if status(first) == STATUS_PAUSED:
+    # systemctl comes back before Postfix listens. Sent on too early, it would only pause again.
+    wait('Postfix to come back', lambda: listening(25))
     print('      paused, and sent on')
     submit(send)
     wait('the rest', lambda: status(first) == STATUS_SENT)
