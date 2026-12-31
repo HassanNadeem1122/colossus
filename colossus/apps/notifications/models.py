@@ -3,6 +3,7 @@ import json
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -60,4 +61,10 @@ class Notification(models.Model):
             Actions.LIST_CLEANED: render_list_cleaned
         }
         renderer_function = renderers[self.action]
-        return renderer_function(self)
+        try:
+            return renderer_function(self)
+        except json.JSONDecodeError:
+            # Imports used to save a plain sentence here.
+            return self.text
+        except ObjectDoesNotExist:
+            return _('This is about a list or a campaign that no longer exists.')
