@@ -49,7 +49,7 @@ Then open <http://127.0.0.1:8000/setup/> and make your account. Your data goes i
 | Django | 2.1.5 | 5.2.20 |
 | Python | 3.6 | 3.12 |
 | Known security problems in Django | 32 | 0 |
-| Tests | 207 | 273 |
+| Tests | 207 | 275 |
 
 I put both versions through the same work and compared their databases. All 5,052 rows matched. A few old bugs are fixed too, like scheduled campaigns going out right away.
 

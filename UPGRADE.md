@@ -7,7 +7,7 @@
 | Django | 2.1.5 | 5.2.20 |
 | Python | 3.6 | 3.12 |
 | Published security problems in Django, from pip-audit | 32 | 0 |
-| The app's tests | 207 pass | 273 pass |
+| The app's tests | 207 pass | 275 pass |
 
 It went in steps: 2.1 to 2.2, then 3.2, then 4.2, then 5.2. Each step is one commit, and all 207 tests passed at each one before the next began. Two of them count the hidden fields on a page and got a new number at the last step, because the log-out button adds one.
 
@@ -87,6 +87,7 @@ These were in the original too. Each has a test that fails on the old version.
 - **The unsubscribe button in Gmail didn't work.** Gmail sends it as a POST and the app answered with an error. [Google asks for this](https://support.google.com/mail/answer/81126) from anyone who sends over 5,000 emails a day.
 - **A list's own mail server was never used.** You could enter one in the settings of a list and the app checked it, but every email still went through the site's server. Campaigns, test emails and the welcome, confirm and goodbye emails now use it.
 - Links with more than one parameter were changed on the way. `?a=1&b=2` arrived as `?a=1&amp;b=2`, so shops and partner programs could miss the second part. A migration repairs the links already saved.
+- With the Heroku settings, which the Docker image uses, a wrong address crashed the app. The error pages asked for a Bootstrap folder that was gone.
 - Somebody who joined as `Bob@example.com` and typed `bob@example.com` to leave got a crash.
 - CSV files that Excel saves with accents in them crashed the import.
 - A wrong mail server name crashed the settings page.
