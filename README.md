@@ -2,51 +2,47 @@
 
 [![CI](https://github.com/HassanNadeem1122/colossus/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/HassanNadeem1122/colossus/actions/workflows/ci.yml)
 [![Server](https://github.com/HassanNadeem1122/colossus/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/HassanNadeem1122/colossus/actions/workflows/server.yml)
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](requirements/base.txt)
-[![Django 5.2](https://img.shields.io/badge/django-5.2-0c4b33)](UPGRADE.md)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Send newsletters from your own server. Colossus keeps your mailing lists, sends through any SMTP service and shows you who opened the email and what they clicked.
+[Screenshots](docs/screenshots/README.md) | [What changed](UPGRADE.md) | [Original project](https://github.com/vitorfs/colossus)
 
-![The campaigns page, with one newsletter scheduled, two drafts and one sent](docs/screenshots/campaigns.png)
+A newsletter app you run on your own server. It keeps your mailing lists, sends through any SMTP service, and shows who opened an email and what they clicked.
 
-This is a fork of [vitorfs/colossus](https://github.com/vitorfs/colossus) by Vitor Freitas. The original stopped at Django 2.1, which got its last security fix in 2019. I moved it to Django 5.2 and Python 3.12 and fixed some old bugs on the way.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/restart-still.png">
+  <img src="docs/restart.gif" alt="A newsletter going out to 299 people. The app restarts after 182. The other 117 get it afterwards and nobody gets it twice." width="100%">
+</picture>
+
+Each square is a person getting a newsletter. I restarted the app partway through to see what would happen. Everyone still got it, and nobody got it twice.
+
+Vitor Freitas wrote Colossus on Django 2.1, which has had no security fixes since 2019. This fork runs on Django 5.2 and Python 3.12.
 
 ## Features
 
-- Mailing lists, with tags and import from CSV
-- Sign-up pages you can edit, with a confirmation email by default
-- Email templates you can use again
-- Campaigns you send now or schedule for later
-- Opens, clicks and countries for each campaign
-- Links you can still change after the email has gone out
+- Mailing lists with tags and CSV import
+- Sign-up pages you can edit, with a confirmation email
+- Reusable email templates
+- Campaigns you send now or schedule
+- Opens, clicks and countries for every campaign
+- Links you can still fix after an email has gone out
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/draft.png" alt="A draft campaign, ready to send or schedule"></td>
-    <td width="50%"><img src="docs/screenshots/report.png" alt="The report of a sent campaign, with its open rate and click rate"></td>
-  </tr>
-</table>
+## Getting started
 
-## Try it
-
-You need Python 3.12. It uses a local SQLite file until you point it at PostgreSQL.
+You need Python 3.12.
 
 ```sh
 git clone https://github.com/HassanNadeem1122/colossus
 cd colossus
-
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements/development.txt
-
 python manage.py migrate
 python manage.py runserver
 ```
 
-Open <http://127.0.0.1:8000/setup/> and make your admin account. Scheduling also needs RabbitMQ and Celery running.
+Then open <http://127.0.0.1:8000/setup/> and make your account. Your data goes into a local SQLite file. To schedule campaigns you also need RabbitMQ and Celery.
 
-## What changed in this fork
+## What changed
 
 | | Original | This fork |
 |---|---|---|
@@ -55,30 +51,23 @@ Open <http://127.0.0.1:8000/setup/> and make your admin account. Scheduling also
 | Known security problems in Django | 32 | 0 |
 | Tests | 207 | 273 |
 
-I ran both versions through the same work on copies of one database and compared 5,052 rows afterwards. None were different. Then I restarted the new one partway through a newsletter to see what would happen.
+I put both versions through the same work and compared their databases. All 5,052 rows matched. A few old bugs are fixed too, like scheduled campaigns going out right away.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/restart-still.png">
-  <img src="docs/screenshots/restart.gif" alt="A newsletter going out to 299 people. The app restarts after 182. The other 117 get it afterwards and nobody gets it twice." width="480">
-</picture>
+[UPGRADE.md](UPGRADE.md) has the whole story, including what I didn't test. Read it before you move an existing install.
 
-Each square is a person. 182 had the email when the app went down, the other 117 got it after, and nobody got two.
+## Deploying
 
-[UPGRADE.md](UPGRADE.md) has the rest: what broke that the tests missed, the old bugs, what wasn't tested, and what to check before you move your own copy.
-
-## Run it on a server
-
-The Docker image holds the web server, the Celery worker and the scheduler. You bring PostgreSQL 14 or newer, RabbitMQ and a mail server.
+The Docker image runs the web server, the worker and the scheduler. It needs PostgreSQL 14 or newer, RabbitMQ and an SMTP server.
 
 ```sh
 docker build -t colossus .
 docker run -p 8000:8000 --env-file colossus.env colossus
 ```
 
-Put HTTPS in front of it, and open `/setup/` as soon as it's up. The first visitor there makes the admin account.
+Put it behind HTTPS and open `/setup/` right away, because the first visitor becomes the admin.
 
 <details>
-<summary>What goes in <code>colossus.env</code></summary>
+<summary>Example <code>colossus.env</code></summary>
 
 ```ini
 SECRET_KEY=a long random string
@@ -92,20 +81,16 @@ EMAIL_HOST_PASSWORD=password
 DEFAULT_FROM_EMAIL=news@example.com
 ```
 
-CSV files that people upload stay inside the container, so a new deploy removes them. The subscribers are in the database.
+Uploaded CSV files live inside the container and go away with it. Subscribers are safe in the database.
 
 </details>
 
-For a plain Ubuntu server, [upgrade/server/setup.sh](upgrade/server/setup.sh) installs everything with the files in `bin` and `etc`.
+On plain Ubuntu, [upgrade/server/setup.sh](upgrade/server/setup.sh) installs everything for you.
 
-## Working on it
+## Contributing
 
-```sh
-python manage.py test
-```
-
-Every change runs the tests, builds the Docker image, and sets up an Ubuntu server that sends real campaigns to a local mail server.
+Pull requests are welcome. Run the tests with `python manage.py test`.
 
 ## License
 
-[MIT](LICENSE). Colossus was written by Vitor Freitas. Hassan Nadeem looks after this fork.
+[MIT](LICENSE). Colossus was made by [Vitor Freitas](https://github.com/vitorfs).
