@@ -6,19 +6,20 @@
 
 {% block stylesheet %}
   <style type="text/css">
-    div.mce-tinymce.mce-container.mce-panel {
-      border-width: 0!important;
+    .tox.tox-hugerte {
+      border-width: 0;
+      border-radius: 0;
     }
   </style>
 {% endblock %}
 
 {% block javascript %}
-  <script src="{% static 'vendor/tinymce/4.7.13/tinymce.min.js' %}"></script>
+  <script src="{% static 'vendor/hugerte/1.0.16/hugerte.min.js' %}"></script>
   <script>
     $(function () {
       var baseHeight = $(window).height() - $("#editor").offset()['top'] - 18;
       var blocksCount = $("#contentBlocks .card").length;
-      var editorHeight = baseHeight - (blocksCount * 52) - 34 - 2;
+      var editorHeight = baseHeight - (blocksCount * 52) - 2;  // includes the toolbar
       var previewHeight = baseHeight;
 
       $("#previewEmailContainer .card-body").css("height", previewHeight + "px");
@@ -30,17 +31,17 @@
       var $editorForm = $("#editorForm");
 
       /*{% comment %}
-      vendor/tinymce/tinymce.min.js
+      vendor/hugerte
       Initialize the rich text editor to compose email message
       {% endcomment %}*/
-      tinymce.init({
+      hugerte.init({
         selector: 'textarea',
         menubar: false,
         statusbar: false,
-        plugins: 'textcolor lists code link',
-        toolbar: 'undo redo |  formatselect | bold italic backcolor | link | alignleft aligncenter alignright alignjustify | bullist numlist | removeformat | code',
+        plugins: 'lists code link',
+        toolbar_mode: 'wrap',
+        toolbar: 'undo redo | blocks | bold italic backcolor | link | alignleft aligncenter alignright alignjustify | bullist numlist | removeformat | code',
         forced_root_block: 'div',
-        skin: 'colossus',
         height: editorHeight,
         init_instance_callback: function (editor) {
           previewHeight = $("#contentBlocks").height() - 2;
@@ -48,7 +49,7 @@
 
           editor.on('Change', function (e) {
 
-            tinymce.triggerSave();
+            hugerte.triggerSave();
 
             $.ajax({
               url: $editorForm.attr("data-preview-url"),

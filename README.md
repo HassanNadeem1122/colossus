@@ -102,8 +102,8 @@ On plain Ubuntu, [upgrade/server/setup.sh](upgrade/server/setup.sh) installs eve
 
 ## Before you use it
 
-- The browser libraries are from 2018 and some have known security problems, mainly the email editor. Only give accounts to people you trust. [SECURITY.md](SECURITY.md) has the list.
-- The location data is from 2018 too, so countries can be wrong for newer addresses.
+- The browser libraries have no known security problems today, but nothing checks them for new ones. [SECURITY.md](SECURITY.md) says more.
+- The location data is from 2018, so countries can be wrong for newer addresses.
 - The biggest campaign I sent had 1,000 people, and it never went through a real email provider.
 
 ## How the code is organised

@@ -110,13 +110,14 @@ These were in the original too. Each has a test that fails on the old version.
 4. The links in campaign emails start with `https` now when you use the production settings, because those settings send every `http` request on to `https` and the unsubscribe button in Gmail doesn't follow. Set `COLOSSUS_HTTPS_ONLY=False` if you don't want that.
 5. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
 6. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
+- The browser libraries with known security problems were updated after the Python side. The look is still Bootstrap 4. If you changed the email editor yourself, it is now HugeRTE, and `tinymce` in your code becomes `hugerte`.
 
 ## What wasn't tested
 
 - Mail went to a Postfix server on the same machine and to a test server on Railway. It never went through a real provider or Mailgun, and never to a real inbox.
 - The server had a certificate it made for itself, and one worker. Railway ran the web server and the worker together in one container. Heroku wasn't tried, only the step that collects its static files.
 - The largest campaign had 1,000 people. Speed wasn't measured.
-- In a browser, only the login, one preview and the log-out button were checked by hand.
+- In a browser, only the login, one preview and the log-out button were checked by hand. The browser libraries came later. For those, a script opened about 50 pages and used the menus, charts, date picker and editors in the old and the new version.
 - The data was made up. A real database has surprises that a script doesn't think of, so try a copy of yours first.
 
 Two weak spots of the original are closed. `SECRET_KEY` has a public default, and the production settings no longer start with it. The rate limits believed any IP address a visitor made up, and the nginx file now replaces it. If you use another proxy, make sure it does the same.
@@ -143,4 +144,3 @@ PG=postgres://me@127.0.0.1:5432 colossus-5.2/upgrade/compare.sh /tmp/compare
 It took a few minutes on a laptop. It prints every difference and leaves the full list in `/tmp/compare/differences.txt`. The old bugs that were fixed show up there too, unless you check out `49a3ac4` for the new side.
 
 The upgrade, the fixes and the comparison were written by [Claude Code](https://claude.com/claude-code) for Hassan Nadeem. Colossus itself is Vitor Freitas's work, under the MIT license.
-- The browser libraries are still the ones from 2018. Some have known security problems, and [SECURITY.md](SECURITY.md) lists them. Only the Python side was upgraded.

@@ -4,6 +4,12 @@ What this fork changed since the last commit of the original, in March 2020. The
 
 ## 1 January 2027
 
+### Security
+
+- jQuery, Bootstrap, Popper, Moment.js and Chart.js are at versions without known problems. They had seven between them.
+- The email editor is HugeRTE, in place of TinyMCE 4, which had 19. It's a maintained fork of TinyMCE under the MIT license. TinyMCE's own fixed version is GPL.
+- Select2 is gone. It had one, and no page used it.
+
 ### Added
 
 - A Dockerfile that runs the web server, the worker and the scheduler.
@@ -18,6 +24,7 @@ What this fork changed since the last commit of the original, in March 2020. The
 - One-click unsubscribe, which Gmail uses, works.
 - A wrong address shows "Page Not Found". In the Docker image it crashed.
 - CSV files from Excel can have accents in them.
+- The code editors have their colors back in the Docker image and on Heroku.
 - Links with more than one parameter arrive as they were written.
 
 ## 31 December 2026
