@@ -12,17 +12,16 @@ They are in [`colossus/static/vendor`](colossus/static/vendor).
 |---|---|---|---|
 | [Ace](https://github.com/ajaxorg/ace) | 1.3.3 | [`ace`](colossus/static/vendor/ace) | BSD 3-Clause |
 | [Are You Sure](https://github.com/codedance/jquery.AreYouSure) | 1.9.0 | [`jquery.are-you-sure.js`](colossus/static/vendor/jquery.are-you-sure.js) | MIT or GPL 2, used here under MIT |
-| [Bootstrap](https://github.com/twbs/bootstrap) | 4.2.1 | [`bootstrap-4.2.1`](colossus/static/vendor/bootstrap-4.2.1) | MIT |
-| [Chart.js](https://github.com/chartjs/Chart.js) | 2.7.2 | [`Chart.js`](colossus/static/vendor/Chart.js) | MIT |
+| [Bootstrap](https://github.com/twbs/bootstrap) | 4.6.2 | [`bootstrap-4.6.2`](colossus/static/vendor/bootstrap-4.6.2) | MIT |
+| [Chart.js](https://github.com/chartjs/Chart.js) | 2.9.4 | [`Chart.js`](colossus/static/vendor/Chart.js) | MIT |
 | [Feather](https://github.com/feathericons/feather) | 4.7.3 | [`feather-icons-4.7.3`](colossus/static/vendor/feather-icons-4.7.3) | MIT |
 | [flag-icon-css](https://github.com/lipis/flag-icons) | not recorded | [`flag-icon`](colossus/static/vendor/flag-icon) | MIT |
 | [Font Awesome Free](https://fontawesome.com/license/free) | 5.1.0 | [`fontawesome-free-5.1.0-web`](colossus/static/vendor/fontawesome-free-5.1.0-web) | CC BY 4.0 for the icons, SIL OFL 1.1 for the fonts, MIT for the code |
-| [jQuery](https://github.com/jquery/jquery) | 3.3.1 | [`jquery-3.3.1.min.js`](colossus/static/vendor/jquery-3.3.1.min.js) | MIT |
-| [Moment.js](https://github.com/moment/moment) | 2.22.2 | [`moment`](colossus/static/vendor/moment) | MIT |
-| [Popper.js](https://github.com/floating-ui/floating-ui) | 1.14.6 | [`popper.js-1.14.6`](colossus/static/vendor/popper.js-1.14.6) | MIT |
-| [Select2](https://github.com/select2/select2) | 4.0.5 | [`select2-4.0.5`](colossus/static/vendor/select2-4.0.5) | MIT |
+| [HugeRTE](https://github.com/hugerte/hugerte) | 1.0.16 | [`hugerte`](colossus/static/vendor/hugerte) | MIT |
+| [jQuery](https://github.com/jquery/jquery) | 3.8.0 | [`jquery-3.8.0.min.js`](colossus/static/vendor/jquery-3.8.0.min.js) | MIT |
+| [Moment.js](https://github.com/moment/moment) | 2.31.0 | [`moment`](colossus/static/vendor/moment) | MIT |
+| [Popper.js](https://github.com/floating-ui/floating-ui) | 1.16.1 | [`popper.js-1.16.1`](colossus/static/vendor/popper.js-1.16.1) | MIT |
 | [Tempus Dominus](https://github.com/tempusdominus/bootstrap-4) | 5.0.0 | [`tempusdominus`](colossus/static/vendor/tempusdominus) | MIT |
-| [TinyMCE](https://github.com/tinymce/tinymce) | 4.7.13 | [`tinymce`](colossus/static/vendor/tinymce) | LGPL 2.1 |
 
 ## Location data
 
@@ -34,21 +33,20 @@ The databases are licensed under [Creative Commons Attribution-ShareAlike 4.0](h
 
 ## License texts
 
-[Font Awesome](colossus/static/vendor/fontawesome-free-5.1.0-web/LICENSE.txt) and [TinyMCE](colossus/static/vendor/tinymce/4.7.13/license.txt) have theirs next to their files.
+[Font Awesome](colossus/static/vendor/fontawesome-free-5.1.0-web/LICENSE.txt) and [HugeRTE](colossus/static/vendor/hugerte/1.0.16/license.txt) have theirs next to their files.
 
 ### MIT
 
 ```text
 Are You Sure      Copyright (c) 2012-2014, Chris Dance and PaperCut Software
-Bootstrap         Copyright (c) 2011-2018 Twitter, Inc.
-                  Copyright (c) 2011-2018 The Bootstrap Authors
+Bootstrap         Copyright (c) 2011-2022 Twitter, Inc.
+                  Copyright (c) 2011-2022 The Bootstrap Authors
 Chart.js          Copyright (c) 2018 Chart.js Contributors
 Feather           Copyright (c) 2013-2017 Cole Bemis
 flag-icon-css     Copyright (c) 2013 Panayiotis Lipiridis
-jQuery            Copyright JS Foundation and other contributors, https://js.foundation/
-Moment.js         Copyright (c) JS Foundation and other contributors
+jQuery            Copyright OpenJS Foundation and other contributors, https://openjsf.org/
+Moment.js         Copyright (c) OpenJS Foundation and other contributors
 Popper.js         Copyright (c) 2016 Federico Zivolo and contributors
-Select2           Copyright (c) 2012-2017 Kevin Brown, Igor Vaynberg, and Select2 contributors
 Tempus Dominus    Copyright (c) 2016 Tempus Dominus
                   Copyright 2016-2018 Jonathan Peterson
 

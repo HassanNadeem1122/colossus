@@ -16,6 +16,8 @@
       var $iframe = $("#previewIframe");
       var updatePreview = false;
       var processingRequest = false;
+      // Docker and Heroku add a hash to file names, and Ace can't find its own folder then
+      ace.config.set("basePath", "{% static 'vendor/ace/1.3.3/ace.js' %}".replace(/[^/]*$/, ""));
       var editor = ace.edit("editor");
 
       var editorHeight = $(window).height() - $form.offset()['top'] - 19;

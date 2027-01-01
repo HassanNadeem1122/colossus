@@ -6,20 +6,13 @@ Please don't describe it in a pull request. Write to me through [my site](https:
 
 Only the newest version on `master` gets fixes.
 
-## Known problems
+## Browser libraries
 
-The upgrade covered Python. The JavaScript in `colossus/static/vendor` is still from 2018. These counts are from [OSV](https://osv.dev) on 1 January 2027.
+They are in `colossus/static/vendor`. On 1 January 2027 I updated the ones with known security problems and looked all of them up on [OSV](https://osv.dev). It lists none for these versions. `flag-icon` isn't in that count, because nobody wrote down its version. It's only flags and a style sheet.
 
-| Library | Version | Known problems |
-|---|---|---|
-| TinyMCE, the email editor | 4.7.13 | 19 |
-| jQuery | 3.3.1 | 3 |
-| Moment.js | 2.22.2 | 2 |
-| Bootstrap | 4.2.1 | 1 |
-| Chart.js | 2.7.2 | 1 |
-| Select2 | 4.0.5 | 1 |
+Nothing tells you when a new problem is found, so look them up again from time to time. Bootstrap 4, Chart.js 2 and Popper 1 work, but their authors have moved on to newer major versions.
 
-Most of them let someone put a script into a page through text they wrote. I haven't checked which ones can be reached in Colossus. Until they're updated, only give accounts to people you trust, and be careful with email templates from elsewhere.
+The email editor cleans what it loads. An email template can still hold any HTML, because that's its job, so be careful with templates from elsewhere.
 
 ## Running it safely
 

@@ -13,6 +13,8 @@
       $("#aceEditor").css("height", editorHeight + "px");
       $("#previewEmailContainer .card-body").css("height", editorHeight + "px");
 
+      // Docker and Heroku add a hash to file names, and Ace can't find its own folder then
+      ace.config.set("basePath", "{% static 'vendor/ace/1.3.3/ace.js' %}".replace(/[^/]*$/, ""));
       var editor = ace.edit("aceEditor");
       editor.setTheme("ace/theme/clouds");
       editor.getSession().setOptions({
