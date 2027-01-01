@@ -82,8 +82,9 @@ jobs:
           for pid in filter(str.isdigit, os.listdir('/proc')):
               if b'celery' in open('/proc/%s/cmdline' % pid, 'rb').read() and int(pid) != os.getpid():
                   os.kill(int(pid), signal.SIGKILL)
-          "
-          test "$(timeout 60 docker wait colossus)" != 0
+          " || true  # the container can stop before this command has finished
+          code=$(timeout 60 docker wait colossus)  # fails here if it never stops
+          test "$code" != 0
           ! docker logs colossus 2>&1 | grep -i 'permission denied\|traceback'
       - name: Logs
         if: failure()
