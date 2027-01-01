@@ -4,9 +4,7 @@
 [![Server](https://github.com/HassanNadeem1122/colossus/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/HassanNadeem1122/colossus/actions/workflows/server.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Screenshots](docs/screenshots/README.md) | [What changed](UPGRADE.md) | [Original project](https://github.com/vitorfs/colossus)
-
-A newsletter app you run on your own server. It keeps your mailing lists, sends through any SMTP service, and shows who opened an email and what they clicked.
+[Screenshots](docs/screenshots/README.md) | [What changed](UPGRADE.md) | [Changelog](CHANGELOG.md) | [Original project](https://github.com/vitorfs/colossus)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/restart-still.png">
@@ -15,7 +13,11 @@ A newsletter app you run on your own server. It keeps your mailing lists, sends 
 
 Each square is a person getting a newsletter. I restarted the app partway through to see what would happen. Everyone still got it, and nobody got it twice.
 
-Vitor Freitas wrote Colossus on Django 2.1, which has had no security fixes since 2019. This fork runs on Django 5.2 and Python 3.12.
+## What is Colossus?
+
+Colossus is a newsletter app you run on your own server. It keeps your mailing lists, sends your emails through any SMTP service, and shows who opened them and what they clicked. The subscribers stay in your own database.
+
+Vitor Freitas wrote it on Django 2.1, which has had no security fixes since 2019. This fork runs on Django 5.2 and Python 3.12.
 
 ## Features
 
@@ -25,6 +27,8 @@ Vitor Freitas wrote Colossus on Django 2.1, which has had no security fixes sinc
 - Campaigns you send now or schedule
 - Opens, clicks and countries for every campaign
 - Links you can still fix after an email has gone out
+- One-click unsubscribe, the kind Gmail asks big senders for
+- A different mail server for each list, if you want one
 
 ## Getting started
 
@@ -54,6 +58,15 @@ Then open <http://127.0.0.1:8000/setup/> and make your account. Your data goes i
 I put both versions through the same work and compared their databases. All 5,052 rows matched. A few old bugs are fixed too, like scheduled campaigns going out right away.
 
 [UPGRADE.md](UPGRADE.md) has the whole story, including what I didn't test. Read it before you move an existing install.
+
+## Requirements
+
+| | To try it | On a server |
+|---|---|---|
+| Python | 3.12 | 3.12, or only Docker |
+| Database | SQLite, nothing to install | PostgreSQL 14 or newer |
+| RabbitMQ | Only for scheduled campaigns | Yes |
+| Email | Printed in the terminal | Any SMTP server |
 
 ## Deploying
 
@@ -87,10 +100,30 @@ Uploaded CSV files live inside the container and go away with it. Subscribers ar
 
 On plain Ubuntu, [upgrade/server/setup.sh](upgrade/server/setup.sh) installs everything for you.
 
+## Before you use it
+
+- The browser libraries are from 2018 and some have known security problems, mainly the email editor. Only give accounts to people you trust. [SECURITY.md](SECURITY.md) has the list.
+- The location data is from 2018 too, so countries can be wrong for newer addresses.
+- The biggest campaign I sent had 1,000 people, and it never went through a real email provider.
+
+## How the code is organised
+
+| Folder | What's in it |
+|---|---|
+| [`colossus/apps`](colossus/apps) | One Django app each for lists, subscribers, campaigns, templates, accounts and notifications |
+| [`docs`](docs) | The original documentation, and the screenshots |
+| [`requirements`](requirements) | Python packages for production, tests and development |
+| [`bin`](bin) and [`etc`](etc) | Start scripts, and settings for nginx and supervisor |
+| [`upgrade`](upgrade) | The tools that compared the two versions |
+
 ## Contributing
 
-Pull requests are welcome. Run the tests with `python manage.py test`.
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+Found a security problem? [SECURITY.md](SECURITY.md) says where to write.
 
 ## License
 
-[MIT](LICENSE). Colossus was made by [Vitor Freitas](https://github.com/vitorfs).
+[MIT](LICENSE). Colossus was made by [Vitor Freitas](https://github.com/vitorfs). Libraries by other people are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+This product includes GeoLite2 data created by MaxMind, available from <https://www.maxmind.com>.

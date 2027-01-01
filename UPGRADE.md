@@ -143,3 +143,4 @@ PG=postgres://me@127.0.0.1:5432 colossus-5.2/upgrade/compare.sh /tmp/compare
 It took a few minutes on a laptop. It prints every difference and leaves the full list in `/tmp/compare/differences.txt`. The old bugs that were fixed show up there too, unless you check out `49a3ac4` for the new side.
 
 The upgrade, the fixes and the comparison were written by [Claude Code](https://claude.com/claude-code) for Hassan Nadeem. Colossus itself is Vitor Freitas's work, under the MIT license.
+- The browser libraries are still the ones from 2018. Some have known security problems, and [SECURITY.md](SECURITY.md) lists them. Only the Python side was upgraded.
