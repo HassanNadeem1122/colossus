@@ -110,7 +110,7 @@ These were in the original too. Each has a test that fails on the old version.
 4. The links in campaign emails start with `https` now when you use the production settings, because those settings send every `http` request on to `https` and the unsubscribe button in Gmail doesn't follow. Set `COLOSSUS_HTTPS_ONLY=False` if you don't want that.
 5. Django 5.2 needs PostgreSQL 14 or newer. Python 3.12 is required too, and Celery needs its options in a new order. The files in `bin`, `etc` and `Procfile` have it.
 6. Error reports still go to `SENTRY_DSN`, now through `sentry-sdk`. Raven also sent a report for every login and logout. Those are no longer sent.
-- The browser libraries with known security problems were updated after the Python side. The look is still Bootstrap 4. If you changed the email editor yourself, it is now HugeRTE, and `tinymce` in your code becomes `hugerte`.
+7. The browser libraries with known security problems were updated after the Python side. The look is still Bootstrap 4. If you changed the email editor yourself, it is now HugeRTE, and `tinymce` in your code becomes `hugerte`.
 
 ## What wasn't tested
 
