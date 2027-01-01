@@ -44,7 +44,7 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-Open <http://127.0.0.1:8000/setup/> and make your admin account. Scheduling also needs RabbitMQ and Celery running, which the server setup below takes care of.
+Open <http://127.0.0.1:8000/setup/> and make your admin account. Scheduling also needs RabbitMQ and Celery running.
 
 ## What changed in this fork
 
